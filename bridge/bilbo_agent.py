@@ -139,7 +139,7 @@ def main():
         if a["service"] == "select_source" and a.get("source"):
             args["data"] = {"source": a["source"]}
         if a["service"] == "play_media" and a.get("video_id"):
-            args["data"] = {"media_content_id": "837", "media_content_type": "app", "extra": {"content_id": a["video_id"], "media_type": "live"}}
+            args["data"] = {"media_content_id": "837", "media_content_type": "app", "extra": {"content_id": a["video_id"], "content_type": "live", "media_type": "live"}}
         t1 = time.time()
         result = mcp_call("ha_call_write_tool", {"name": "ha_call_service", "arguments": args})
         hlog(f"call {time.time()-t1:.1f}s {args} -> {json.dumps(result)}")
