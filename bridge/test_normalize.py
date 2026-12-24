@@ -1,0 +1,34 @@
+import importlib.util, pathlib, sys, types
+# stub resolve_source dependency by loading module with env present; normalize only calls it for media_player+source
+spec = importlib.util.spec_from_file_location('bilbo_agent', '/mnt/elrond/ESSD/agents/bilbo/bridge/bilbo_agent.py')
+mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+mod.find_app_in_request = lambda eid, req: 'YouTube' if 'youtube' in req.lower() else None
+mod.resolve_source = lambda eid, name: {'youtube':'YouTube','jellyfin':'Jellyfin'}.get(name.lower(), name)
+n = mod.normalize
+TV='media_player.terminal_vision'; R='remote.terminal_vision'
+cases = [
+ ([{'domain':'remote','entity_id':R,'service':'send_command','command':'select','source':'ok'}],
+  [{'domain':'remote','entity_id':R,'service':'send_command','command':'select'}]),
+ ([{'domain':'media_player','entity_id':TV,'service':'turn_on','source':'youtube'}],
+  [{'domain':'media_player','entity_id':TV,'service':'select_source','source':'YouTube'}]),
+ ([{'domain':'media_player','entity_id':TV,'service':'select_source','command':'select'}], []),
+ ([{'domain':'media_player','entity_id':TV,'service':'select_source','command':'select','source':'Jellyfin'}],
+  [{'domain':'media_player','entity_id':TV,'service':'select_source','source':'Jellyfin'}]),
+ ([{'domain':'media_player','entity_id':TV,'service':'media_pause','command':'play','source':''}],
+  [{'domain':'media_player','entity_id':TV,'service':'media_pause'}]),
+ ([{'domain':'switch','entity_id':'switch.kitchen_light','service':'turn_on','source':'x','command':'up'}],
+  [{'domain':'switch','entity_id':'switch.kitchen_light','service':'turn_on'}]),
+ ([{'domain':'climate','entity_id':'climate.thermostat','service':'turn_on','temperature':72}],
+  [{'domain':'climate','entity_id':'climate.thermostat','service':'set_temperature','temperature':72}]),
+ ([{'domain':'remote','entity_id':R,'service':'send_command','command':'down'}]*3,
+  [{'domain':'remote','entity_id':R,'service':'send_command','command':'down'}]),
+ ([{'domain':'remote','entity_id':R,'service':'turn_on'}], []),
+ ([{'domain':'sensor','entity_id':'sensor.x','service':'turn_on'}], []),
+ ([{'domain':'media_player','entity_id':TV,'service':'select_source','command':'play'}],
+  [{'domain':'media_player','entity_id':TV,'service':'select_source','source':'YouTube'}]),
+]
+for i,(inp,exp) in enumerate(cases,1):
+    got=n([dict(x) for x in inp], "open youtube on tv" if i==11 else "")
+    assert got==exp, f'case {i}: {got} != {exp}'
+    print(f'case {i} ok')
+print(f'ALL {len(cases)} TESTS PASS')

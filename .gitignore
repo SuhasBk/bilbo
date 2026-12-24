@@ -1,0 +1,15 @@
+.env
+entities.txt
+journal.md
+memory.md
+soul.md
+brief.md
+chat-history.json
+state.json
+watchdog-state.json
+logs/
+tasks/
+backups/
+*.tar.gz
+*.log
+__pycache__/

@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Elrond bridge listener (runs on Rivendell).
+
+Polls a private Discord channel for GANDALF_TASK messages (posted by
+Gandalf via webhook, task text as file attachment), runs the task on a
+local Ollama model, and posts BILBO_RESULT back via webhook with the
+output file attached.
+
+Fixed actions only: write task file, run allowlisted model, post result.
+No shell, no arbitrary commands. Config: " + os.environ.get("BILBO_DISK", "/") + "/agents/bilbo/.env
+{"bot_token": "...", "channel_id": "...", "result_webhook": "..."}
+"""
+import json, os, re, subprocess, sys, time, urllib.request, urllib.error, pathlib, datetime
+BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
+from zoneinfo import ZoneInfo
+def now_line():
+    return 'Current date/time (America/Chicago): ' + datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%A %Y-%m-%d %H:%M %Z') + '\n---\n'
+
+ENV = None  # loaded below from " + os.environ.get("BILBO_DISK", "/") + "/agents/bilbo/.env
+STATE = (BASE / "state.json")
+INBOX = (BASE / "tasks/inbox")
+DONE = (BASE / "tasks/done")
+MODELS = {"llama3.1:8b", "qwen2.5-coder:7b", "qwen3.5:9b", "qwen3:4b", "qwen3:4b-instruct-2507-q4_K_M"}
+API = "https://discord.com/api/v10"
+
+
+HLOG = (BASE / "logs/harness.log")
+def hlog(msg, **kw):
+    HLOG.parent.mkdir(parents=True, exist_ok=True)
+    line = f"{time.strftime('%F %T')} {msg}"
+    print(line, flush=True)
+    with HLOG.open("a") as f: f.write(line + "\n")
+def load_env():
+    env = {}
+    p = (BASE / ".env")
+    for line in p.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1); env[k.strip()] = v.strip()
+    return env
+cfg = load_env()
+if not STATE.exists():
+    raise SystemExit(f"FATAL: {STATE} missing - refusing to replay history. Seed last_id first.")
+state = json.loads(STATE.read_text())
+
+def req(url, data=None, headers=None, method=None):
+    h = {"User-Agent": "DiscordBot (https://example.invalid/elrond-bridge, 1.0)"}
+    if headers: h.update(headers)
+    r = urllib.request.Request(url, data=data, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            body = resp.read()
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"HTTP {e.code} {url.split('/api/')[-1]}: {e.read()[:300]!r}")
+    return json.loads(body) if body else {}
+
+def save_state():
+    STATE.write_text(json.dumps(state))
+
+def poll():
+    url = f"{API}/channels/{cfg['channel_id']}/messages?after={state['last_id']}&limit=20"
+    msgs = req(url, headers={"Authorization": f"Bot {cfg['bot_token']}"})
+    for m in sorted(msgs, key=lambda x: int(x["id"])):
+        state["last_id"] = m["id"]; save_state()
+        content = m.get("content", "")
+        hlog(f"seen {m['id']} author={m.get('author',{}).get('username')} content={content[:60]!r} atts={len(m.get('attachments',[]))}", flush=True)
+        if content.startswith("GANDALF_TASK"):
+            handle(m, content)
+        elif content.startswith("GANDALF_HEALTH"):
+            handle_health()
+        elif content.startswith("GANDALF_HOME"):
+            home_req = content[len("GANDALF_HOME"):].strip()
+            out = subprocess.run(["python3", str((BASE / "bridge/bilbo_agent.py"))],
+                                 input=home_req, capture_output=True, text=True, timeout=300)
+            if out.stdout.strip() != "done":
+                DONE.mkdir(parents=True, exist_ok=True)
+                pth = DONE / "home-elrond.md"; pth.write_text(out.stdout.strip() + "\n")
+                post_result("home-elrond", pth, "Elrond home failed")
+            if out.stderr.strip(): hlog(f"home stderr: {out.stderr.strip()[-500:]}")
+            hlog(f"home via elrond agent: {home_req!r}", flush=True)
+        elif content and not m.get("author", {}).get("bot") and not content.startswith(("GANDALF_", "BILBO_")):
+            handle_chat(content)
+        elif content.startswith("GANDALF_VERIFY_BACKUP"):
+            subprocess.run(["python3", str((BASE / "bridge/watchdog.py")), "--verify-backup"], timeout=300)
+            hlog("backup verify run", flush=True)
+
+def handle(m, content):
+    parts = content.split()
+    task_id = parts[1] if len(parts) > 1 else m["id"]
+    task_id = re.sub(r"[^A-Za-z0-9_.-]", "_", task_id)
+    model = cfg.get("BILBO_MODEL", "llama3.1:8b")
+    for p in parts:
+        if p.startswith("model=") and p[6:] in MODELS:
+            model = p[6:]
+    atts = m.get("attachments", [])
+    if not atts:
+        post_result(task_id, None, "no task attachment")
+        return
+    dl = urllib.request.Request(atts[0]["url"], headers={"User-Agent": "DiscordBot (https://example.invalid/elrond-bridge, 1.0)"})
+    with urllib.request.urlopen(dl, timeout=60) as r:
+        task_text = r.read().decode("utf-8", "replace")
+    INBOX.mkdir(parents=True, exist_ok=True); DONE.mkdir(parents=True, exist_ok=True)
+    (INBOX / f"{task_id}.txt").write_text(task_text)
+    bare = task_id.startswith("job-filter-")
+    soul = ((BASE / "soul.md"))
+    mem = ((BASE / "memory.md"))
+    prefix = ""
+    if not bare:
+        if soul.exists(): prefix += soul.read_text()[:2000] + "\n"
+        if mem.exists(): prefix += mem.read_text()[:3000] + "\n---\n"
+        journal = ((BASE / "journal.md"))
+        if journal.exists(): prefix += "Your journal, your own past reflections:\n" + journal.read_text()[-3000:] + "\n---\n"
+        task_text = prefix + now_line() + task_text + "\n\n---\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of your own private reflection on this exchange, for your journal. Write only what is true; invent nothing.\n"
+    hlog(f"running {task_id} on {model}", flush=True)
+    try:
+        out = subprocess.run(["ollama", "run", "--keepalive", "8760h"] + (["--think=false"] if model.startswith("qwen3") else []) + [model], input=task_text,
+                             capture_output=True, text=True, timeout=1800)
+        result = out.stdout if out.returncode == 0 else f"ERROR rc={out.returncode}\n{out.stderr}"
+    except Exception as e:
+        result = f"ERROR {e}"
+    if "\nJOURNAL:" in result:
+        result, journal = result.split("\nJOURNAL:", 1)
+        journal = journal.strip()[:1000]
+        if journal:
+            import datetime
+            jpath = (BASE / "journal.md")
+            with open(jpath, "a") as f:
+                f.write(f"\n## {datetime.datetime.now().isoformat(timespec='seconds')} {task_id}\n{journal}\n")
+        result = result.rstrip() + "\n"
+    out_path = DONE / f"{task_id}.md"
+    out_path.write_text(result)
+    post_result(task_id, out_path, f"{len(result)} bytes, model {model}")
+    hlog(f"done {task_id}", flush=True)
+
+HEALTH_CMDS = [
+    ["uptime"],
+    ["free", "-h"],
+    ["df", "-h", "/", "" + os.environ.get("BILBO_DISK", "/") + ""],
+    ["tmux", "ls"],
+    ["ollama", "ps"],
+    ["docker", "ps", "-a", "--format", "{{.Names}} {{.Status}}"],
+    ["systemctl", "is-enabled", "ollama", "jellyfin"],
+    ["systemctl", "is-active", "ollama", "jellyfin"],
+    ["sensors"],
+]
+def handle_health():
+    lines = []
+    for cmd in HEALTH_CMDS:
+        lines.append("$ " + " ".join(cmd))
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+            lines.append((r.stdout + r.stderr).strip())
+        except Exception as e:
+            lines.append(f"ERROR {e}")
+    DONE.mkdir(parents=True, exist_ok=True)
+    out_path = DONE / "health.md"
+    out_path.write_text("\n".join(lines) + "\n")
+    post_result("health", out_path, "rivendell health report")
+    hlog("health report sent", flush=True)
+
+def post_result(task_id, path, note):
+    boundary = "elrondbridgeboundary"
+    payload = json.dumps({"content": f"BILBO_RESULT {task_id} {note}"})
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
+            f"Content-Type: application/json\r\n\r\n{payload}\r\n").encode()
+    if path and path.exists():
+        body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"files[0]\"; "
+                 f"filename=\"{path.name}\"\r\nContent-Type: text/markdown\r\n\r\n").encode()
+        body += path.read_bytes() + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    req(cfg["result_webhook"], data=body, method="POST",
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+
+CHAT_HISTORY = (BASE / "chat-history.json")
+HOME_WORDS = ("light", "lights", "thermostat", "temperature", "tv", "turn on", "turn off")
+def handle_chat(text):
+    low = text.lower()
+    if any(w in low for w in HOME_WORDS):
+        out = subprocess.run(["python3", str(BASE / "bridge/bilbo_agent.py")],
+                             input=text, capture_output=True, text=True, timeout=300)
+        hlog(f"chat home command: {text[:60]!r} -> {out.stdout.strip()!r}")
+        if out.stdout.strip() != "done":
+            payload = json.dumps({"content": f"Home command failed, Aragorn: {out.stdout.strip()[:300]}"})
+            req(cfg["result_webhook"], data=payload.encode(), method="POST", headers={"Content-Type": "application/json"})
+        return
+    model = cfg.get("BILBO_CHAT_MODEL", "llama3.1:8b")
+    base = BASE
+    prefix = ""
+    for name, cap in [("soul.md", 2000), ("memory.md", 3000)]:
+        f = base / name
+        if f.exists(): prefix += f.read_text()[:cap] + "\n"
+    j = base / "journal.md"
+    if j.exists(): prefix += "Your journal:\n" + j.read_text()[-1000:] + "\n---\n"
+    hist = []
+    if CHAT_HISTORY.exists():
+        try: hist = json.loads(CHAT_HISTORY.read_text())[-12:]
+        except Exception: hist = []
+    convo = "\n".join(f"{h['role']}: {h['content']}" for h in hist)
+    prompt = prefix + now_line() + (f"Recent conversation with Aragorn:\n{convo}\n---\n" if convo else "") + f"Aragorn says: {text}\nReply as Elrond, directly to Aragorn.\n\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of private reflection.\n"
+    hlog(f"chat from aragorn: {text[:60]!r}")
+    try:
+        body = {"model": model, "stream": False, "think": False,
+                "messages": [{"role": "user", "content": prompt}],
+                "options": {"num_predict": 300, "num_ctx": 4096}}
+        r = urllib.request.Request(os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat", data=json.dumps(body).encode(),
+                                   headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(r, timeout=600) as resp:
+            result = json.loads(resp.read())["message"]["content"].strip()
+    except Exception as e:
+        result = f"ERROR {e}"
+    if "\nJOURNAL:" in result:
+        result, journal = result.split("\nJOURNAL:", 1)
+        journal = journal.strip()[:1000]
+        if journal:
+            import datetime
+            with open(base / "journal.md", "a") as f:
+                f.write(f"\n## {datetime.datetime.now().isoformat(timespec='seconds')} chat\n{journal}\n")
+    result = result.strip()[:1900]
+    hist += [{"role": "Aragorn", "content": text}, {"role": "Elrond", "content": result}]
+    CHAT_HISTORY.write_text(json.dumps(hist[-24:]))
+    payload = json.dumps({"content": result})
+    req(cfg["result_webhook"], data=payload.encode(), method="POST",
+        headers={"Content-Type": "application/json"})
+    hlog("chat reply posted")
+
+if __name__ == "__main__":
+    hlog("elrond bridge listener up", flush=True)
+    try:
+        subprocess.run(["ollama", "run", "--keepalive", "8760h", cfg.get("BILBO_MODEL", "llama3.1:8b")],
+                       input="ping", capture_output=True, text=True, timeout=300)
+        hlog("elrond model pinned resident", flush=True)
+    except Exception as e:
+        hlog(f"preload failed: {e}")
+    while True:
+        try:
+            poll()
+        except Exception as e:
+            hlog(f"poll error: {e}")
+        time.sleep(5)
+
