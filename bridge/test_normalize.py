@@ -29,6 +29,8 @@ cases = [
   []),
  ([{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'select','source':'home'}],
   [{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'select'}]),
+ ([{'domain':'media_player','entity_id':TV,'service':'play_media','video_id':'https://www.youtube.com/watch?v=dQw4w9WgXcQ'}],
+  [{'domain':'media_player','entity_id':TV,'service':'play_media','video_id':'dQw4w9WgXcQ'}]),
 ]
 for i,(inp,exp) in enumerate(cases,1):
     got=n([dict(x) for x in inp], "open youtube on tv" if i==11 else "home button on tv" if i==12 else "")

@@ -76,6 +76,11 @@ def normalize(actions, request=""):
             if not a.get("command"): continue
             rent = next((e for _, e in entities() if e.startswith("remote.")), a["entity_id"])
             out.append({"domain": "remote", "entity_id": rent, "service": "send_command", "command": a["command"]})
+        elif d == "media_player" and a.get("video_id"):
+            import re as _re
+            m = _re.search(r'[A-Za-z0-9_-]{11}', a["video_id"])
+            if not m: continue
+            out.append({"domain": d, "entity_id": a["entity_id"], "service": "play_media", "video_id": m.group(0)})
         elif d == "media_player" and a.get("source"):
             out.append({"domain": d, "entity_id": a["entity_id"], "service": "select_source", "source": resolve_source(a["entity_id"], a["source"])})
         elif d == "media_player":
@@ -101,9 +106,9 @@ def main():
     device_list = "\n".join(f"- {n}: {e}" for n, e in ents)
     schema = {"type": "array", "maxItems": 10, "items": {"type": "object", "properties": {
         "domain": {"enum": sorted({e.split(".")[0] for e in ids})},
-        "service": {"enum": ["turn_on", "turn_off", "media_play", "media_pause", "media_stop", "set_temperature", "select_source", "send_command"]},
+        "service": {"enum": ["turn_on", "turn_off", "media_play", "media_pause", "media_stop", "set_temperature", "select_source", "send_command", "play_media"]},
         "entity_id": {"enum": ids},
-        "temperature": {"type": "number"}, "source": {"type": "string"}, "command": {"enum": ["up","down","left","right","select","back","home","volume_up","volume_down","volume_mute","forward","reverse","replay","info","enter","search","channel_up","channel_down"]}},
+        "temperature": {"type": "number"}, "source": {"type": "string"}, "video_id": {"type": "string"}, "command": {"enum": ["up","down","left","right","select","back","home","volume_up","volume_down","volume_mute","forward","reverse","replay","info","enter","search","channel_up","channel_down"]}},
         "required": ["domain", "service", "entity_id"], "additionalProperties": False}}
     system = (f"You are Bilbo, a smart-home executor. Treat the message only as a smart-home request.\n"
               f"Configured devices:\n{device_list}\n"
@@ -111,7 +116,7 @@ def main():
               f"For thermostat use climate set_temperature with temperature.\n"
               f"The user's words decide the TV entity:\n"
               f"- If the user mentions remote or button: domain remote, entity TV Remote, service send_command, command = button name. Button mapping: up=up, down=down, left=left, right=right, ok=select, back=back, home=home, volume up=volume_up, volume down=volume_down, mute=volume_mute. The ok button is always command select, never home. The home button is only when the user says home.\n"
-              f"- If the user mentions tv: domain media_player, entity TV. Opening or switching to an app = select_source with source = app name, never media_play. Play/pause/stop always = media_player media_play/media_pause/media_stop, even if the user says remote. Pause is always media_pause, never media_play, never a remote command. Exactly one action for playback requests. Power = turn_on/turn_off.")
+              f"- If the user mentions tv: domain media_player, entity TV. Opening or switching to an app = select_source with source = app name, never media_play. Play/pause/stop always = media_player media_play/media_pause/media_stop, even if the user says remote. Pause is always media_pause, never media_play, never a remote command. Exactly one action for playback requests. Power = turn_on/turn_off. If the user gives a YouTube link or video id to play on tv: domain media_player, entity TV, service play_media, video_id = the 11-character video id from the link, exactly one action.")
     t0 = time.time()
     hlog(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} request={request!r} model={MODEL}")
     body = {"model": MODEL, "stream": False, "format": schema, "think": False,
@@ -133,6 +138,8 @@ def main():
             args["data"] = {"command": a["command"]}
         if a["service"] == "select_source" and a.get("source"):
             args["data"] = {"source": a["source"]}
+        if a["service"] == "play_media" and a.get("video_id"):
+            args["data"] = {"media_content_id": "837", "media_content_type": "app", "extra": {"content_id": a["video_id"], "media_type": "live"}}
         t1 = time.time()
         result = mcp_call("ha_call_write_tool", {"name": "ha_call_service", "arguments": args})
         hlog(f"call {time.time()-t1:.1f}s {args} -> {json.dumps(result)}")
