@@ -27,9 +27,11 @@ cases = [
  ([{'domain':'sensor','entity_id':'sensor.x','service':'turn_on'}], []),
  ([{'domain':'media_player','entity_id':TV,'service':'select_source','command':'play'}],
   [{'domain':'media_player','entity_id':TV,'service':'select_source','source':'YouTube'}]),
+ ([{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'select','source':'home'}],
+  [{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'home'}]),
 ]
 for i,(inp,exp) in enumerate(cases,1):
-    got=n([dict(x) for x in inp], "open youtube on tv" if i==11 else "")
+    got=n([dict(x) for x in inp], "open youtube on tv" if i==11 else "home button on tv" if i==12 else "")
     assert got==exp, f'case {i}: {got} != {exp}'
     print(f'case {i} ok')
 print(f'ALL {len(cases)} TESTS PASS')

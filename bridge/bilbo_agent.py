@@ -81,11 +81,23 @@ def find_app_in_request(entity_id, request):
         hlog(f"find_app_in_request failed: {e}")
     return None
 
+
+def button_from_request(request):
+    words = request.lower().replace("on tv", "").split()
+    if "button" in words:
+        i = words.index("button")
+        if i > 0:
+            w = words[i-1]
+            return "select" if w == "ok" else w
+    return None
+
 def normalize(actions, request=""):
     out = []
     for a in actions:
         d = a.get("domain")
         if d == "remote":
+            btn = button_from_request(request)
+            if btn: a = dict(a, command=btn)
             if not a.get("command"): continue
             out.append({"domain": d, "entity_id": a["entity_id"], "service": "send_command", "command": a["command"]})
         elif d == "media_player" and a.get("source"):

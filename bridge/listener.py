@@ -79,7 +79,7 @@ def poll():
             if out.stderr.strip(): hlog(f"home stderr: {out.stderr.strip()[-500:]}")
             hlog(f"home via elrond agent: {home_req!r}", flush=True)
         elif content and not m.get("author", {}).get("bot") and not content.startswith(("GANDALF_", "BILBO_")):
-            handle_chat(content)
+            handle_chat(content, m["id"])
         elif content.startswith("GANDALF_VERIFY_BACKUP"):
             subprocess.run(["python3", str((BASE / "bridge/watchdog.py")), "--verify-backup"], timeout=300)
             hlog("backup verify run", flush=True)
@@ -173,12 +173,36 @@ def post_result(task_id, path, note):
 
 CHAT_HISTORY = (BASE / "chat-history.json")
 HOME_WORDS = ("light", "lights", "thermostat", "temperature", "tv", "turn on", "turn off")
-def handle_chat(text):
+
+def react(msg_id, emoji):
+    if not msg_id: return
+    import urllib.parse
+    try:
+        req(f"{API}/channels/{cfg['channel_id']}/messages/{msg_id}/reactions/{urllib.parse.quote(emoji)}/@me",
+            data=b"", headers={"Authorization": f"Bot {cfg['bot_token']}"}, method="PUT")
+    except Exception as e:
+        hlog(f"react failed: {e}")
+
+def post_log_slice(start):
+    try:
+        with HLOG.open() as f:
+            f.seek(start); text = f.read()
+    except Exception as e:
+        text = f"(log slice unavailable: {e})"
+    for i in range(0, max(len(text),1), 1900):
+        payload = json.dumps({"content": ""})
+        req(cfg["result_webhook"], data=payload.encode(), method="POST", headers={"Content-Type": "application/json"})
+
+def handle_chat(text, msg_id=None):
     low = text.lower()
     if any(w in low for w in HOME_WORDS):
+        react(msg_id, "👀")
+        log_start = HLOG.stat().st_size if HLOG.exists() else 0
         out = subprocess.run(["python3", str(BASE / "bridge/bilbo_agent.py")],
                              input=text, capture_output=True, text=True, timeout=300)
         hlog(f"chat home command: {text[:60]!r} -> {out.stdout.strip()!r}")
+        react(msg_id, "✅" if out.stdout.strip() == "done" else "❌")
+        post_log_slice(log_start)
         if out.stdout.strip() != "done":
             payload = json.dumps({"content": f"Home command failed, Aragorn: {out.stdout.strip()[:300]}"})
             req(cfg["result_webhook"], data=payload.encode(), method="POST", headers={"Content-Type": "application/json"})
