@@ -189,10 +189,16 @@ def post_log_slice(start):
             f.seek(start); text = f.read()
     except Exception as e:
         text = f"(log slice unavailable: {e})"
-    for i in range(0, max(len(text),1), 1900):
-        fence = chr(96)*3
-        payload = json.dumps({"content": fence + chr(10) + text[i:i+1900] + chr(10) + fence})
-        req(cfg["result_webhook"], data=payload.encode(), method="POST", headers={"Content-Type": "application/json"})
+    boundary = "bilbologboundary"
+    payload = json.dumps({"content": "harness log"})
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
+            f"Content-Type: application/json\r\n\r\n{payload}\r\n").encode()
+    body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"files[0]\"; "
+             f"filename=\"harness.log\"\r\nContent-Type: text/plain\r\n\r\n").encode()
+    body += text.encode() + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    req(cfg["result_webhook"], data=body, method="POST",
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
 def handle_chat(text, msg_id=None):
     low = text.lower()

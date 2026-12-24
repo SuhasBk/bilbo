@@ -149,7 +149,7 @@ def main():
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=180) as r:
         content = json.loads(r.read())["message"]["content"]
-    hlog(f"raw {content[:500]}")
+    hlog(f"raw {content}")
     actions = normalize(json.loads(content), request)
     hlog(f"intent {time.time()-t0:.1f}s {actions}")
     ok = True
@@ -163,7 +163,7 @@ def main():
             args["data"] = {"source": a["source"]}
         t1 = time.time()
         result = mcp_call("ha_call_write_tool", {"name": "ha_call_service", "arguments": args})
-        hlog(f"call {time.time()-t1:.1f}s {args} -> {json.dumps(result)[:300]}")
+        hlog(f"call {time.time()-t1:.1f}s {args} -> {json.dumps(result)}")
         if '"success":false' in json.dumps(result) or '"success": false' in json.dumps(result):
             ok = False
     print("done" if ok and actions else f"failed: {actions}")
