@@ -132,14 +132,20 @@ def main():
         "entity_id": {"enum": ids},
         "temperature": {"type": "number"}, "source": {"type": "string"}, "command": {"enum": ["up","down","left","right","select","back","home","volume_up","volume_down","volume_mute","forward","reverse","replay","info","enter","search","channel_up","channel_down"]}},
         "required": ["domain", "service", "entity_id"], "additionalProperties": False}}
-    system = (f"You are Elrond. Treat the message only as a smart-home request.\n"
+    system = (f"You are Bilbo, a smart-home executor. Treat the message only as a smart-home request.\n"
               f"Configured devices:\n{device_list}\n"
               f"Return an array of actions, one per device. 'All lights' means every light switch. "
-              f"For thermostat use climate set_temperature with temperature. "
-              f"TV power on/off = media_player turn_on/turn_off. "
-              f"TV play/pause/stop = media_player media_play/media_pause/media_stop. "
-              f"select_source ONLY for opening an app, source = exact app name, e.g. Jellyfin. "
-              f"TV remote buttons = remote send_command on TV Remote, command = button name; ok press = command select. Opening an app = exactly one select_source action with source = app name, never a button press.")
+              f"For thermostat use climate set_temperature with temperature.\n"
+              f"TV rules, pick exactly one service per request:\n"
+              f"- Opening or switching to an app (YouTube, Jellyfin, Netflix) = media_player select_source, source = app name. Never media_play for opening an app.\n"
+              f"- Play/pause/stop playback = media_player media_play/media_pause/media_stop.\n"
+              f"- TV power = media_player turn_on/turn_off.\n"
+              f"- Remote buttons (up, down, left, right, ok, back, home, volume) = remote send_command on TV Remote, command = button name; ok = select.\n"
+              f"Examples:\n"
+              f'"open youtube app on tv" -> [{{domain:media_player, service:select_source, entity_id:media_player.terminal_vision, source:YouTube}}]\n'
+              f'"pause on tv" -> [{{domain:media_player, service:media_pause, entity_id:media_player.terminal_vision}}]\n'
+              f'"home button on tv" -> [{{domain:remote, service:send_command, entity_id:remote.terminal_vision, command:home}}]\n'
+              f'"turn on kitchen light" -> [{{domain:switch, service:turn_on, entity_id:switch.kitchen_light}}]')
     t0 = time.time()
     hlog(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} request={request!r} model={MODEL}")
     body = {"model": MODEL, "stream": False, "format": schema, "think": False,
