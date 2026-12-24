@@ -190,7 +190,8 @@ def post_log_slice(start):
     except Exception as e:
         text = f"(log slice unavailable: {e})"
     for i in range(0, max(len(text),1), 1900):
-        payload = json.dumps({"content": ""})
+        fence = chr(96)*3
+        payload = json.dumps({"content": fence + chr(10) + text[i:i+1900] + chr(10) + fence})
         req(cfg["result_webhook"], data=payload.encode(), method="POST", headers={"Content-Type": "application/json"})
 
 def handle_chat(text, msg_id=None):
