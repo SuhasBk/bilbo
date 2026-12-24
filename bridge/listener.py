@@ -172,7 +172,7 @@ def post_result(task_id, path, note):
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
 CHAT_HISTORY = (BASE / "chat-history.json")
-HOME_WORDS = ("light", "lights", "thermostat", "temperature", "tv", "turn on", "turn off")
+HOME_WORDS = ("light", "lights", "thermostat", "temperature", "tv", "turn on", "turn off", "button", "remote")
 
 def react(msg_id, emoji):
     if not msg_id: return

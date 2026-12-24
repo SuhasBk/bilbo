@@ -95,11 +95,12 @@ def normalize(actions, request=""):
     out = []
     for a in actions:
         d = a.get("domain")
-        if d == "remote":
+        if a.get("service") == "send_command" or d == "remote":
             btn = button_from_request(request)
             if btn: a = dict(a, command=btn)
             if not a.get("command"): continue
-            out.append({"domain": d, "entity_id": a["entity_id"], "service": "send_command", "command": a["command"]})
+            rent = next((e for _, e in entities() if e.startswith("remote.")), a["entity_id"])
+            out.append({"domain": "remote", "entity_id": rent, "service": "send_command", "command": a["command"]})
         elif d == "media_player" and a.get("source"):
             out.append({"domain": d, "entity_id": a["entity_id"], "service": "select_source", "source": resolve_source(a["entity_id"], a["source"])})
         elif d == "media_player" and a.get("service") == "select_source":
@@ -136,11 +137,9 @@ def main():
               f"Configured devices:\n{device_list}\n"
               f"Return an array of actions, one per device. 'All lights' means every light switch. "
               f"For thermostat use climate set_temperature with temperature.\n"
-              f"TV rules, pick exactly one service per request:\n"
-              f"- Opening or switching to an app (YouTube, Jellyfin, Netflix) = media_player select_source, source = app name. Never media_play for opening an app.\n"
-              f"- Play/pause/stop playback = media_player media_play/media_pause/media_stop.\n"
-              f"- TV power = media_player turn_on/turn_off.\n"
-              f"- Remote buttons (up, down, left, right, ok, back, home, volume) = remote send_command on TV Remote, command = button name; ok = select.")
+              f"The user's words decide the TV entity:\n"
+              f"- If the user mentions remote or button: domain remote, entity TV Remote, service send_command, command = button name (up, down, left, right, ok, back, home, volume up, volume down, mute). ok = select, volume up = volume_up, volume down = volume_down, mute = volume_mute.\n"
+              f"- If the user mentions tv: domain media_player, entity TV. Opening or switching to an app = select_source with source = app name, never media_play. Play/pause/stop = media_play/media_pause/media_stop. Power = turn_on/turn_off.")
     t0 = time.time()
     hlog(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} request={request!r} model={MODEL}")
     body = {"model": MODEL, "stream": False, "format": schema, "think": False,
