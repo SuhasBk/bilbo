@@ -65,47 +65,19 @@ def resolve_source(entity_id, name):
 
 
 
-def find_app_in_request(entity_id, request):
-    try:
-        r = mcp_call("ha_call_read_tool", {"name": "ha_get_state", "arguments": {"entity_id": entity_id, "attribute_keys": ["source_list"]}})
-        sources = json.loads(r["result"]["content"][0]["text"])["data"]["attributes"].get("source_list", [])
-        req = request.lower()
-        for src in sorted(sources, key=len, reverse=True):
-            if src.lower() in req:
-                return src
-        for src in sources:
-            first = src.lower().split()[0]
-            if len(first) > 3 and first in req:
-                return src
-    except Exception as e:
-        hlog(f"find_app_in_request failed: {e}")
-    return None
 
 
-def button_from_request(request):
-    words = request.lower().replace("on tv", "").split()
-    if "button" in words:
-        i = words.index("button")
-        if i > 0:
-            w = words[i-1]
-            return "select" if w == "ok" else w
-    return None
 
 def normalize(actions, request=""):
     out = []
     for a in actions:
         d = a.get("domain")
         if a.get("service") == "send_command" or d == "remote":
-            btn = button_from_request(request)
-            if btn: a = dict(a, command=btn)
             if not a.get("command"): continue
             rent = next((e for _, e in entities() if e.startswith("remote.")), a["entity_id"])
             out.append({"domain": "remote", "entity_id": rent, "service": "send_command", "command": a["command"]})
         elif d == "media_player" and a.get("source"):
             out.append({"domain": d, "entity_id": a["entity_id"], "service": "select_source", "source": resolve_source(a["entity_id"], a["source"])})
-        elif d == "media_player" and a.get("service") == "select_source":
-            app = find_app_in_request(a["entity_id"], request)
-            if app: out.append({"domain": d, "entity_id": a["entity_id"], "service": "select_source", "source": app})
         elif d == "media_player":
             if a.get("service") not in ("turn_on","turn_off","media_play","media_pause","media_stop"): continue
             out.append({"domain": d, "entity_id": a["entity_id"], "service": a["service"]})

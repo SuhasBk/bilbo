@@ -26,9 +26,9 @@ cases = [
  ([{'domain':'remote','entity_id':R,'service':'turn_on'}], []),
  ([{'domain':'sensor','entity_id':'sensor.x','service':'turn_on'}], []),
  ([{'domain':'media_player','entity_id':TV,'service':'select_source','command':'play'}],
-  [{'domain':'media_player','entity_id':TV,'service':'select_source','source':'YouTube'}]),
+  []),
  ([{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'select','source':'home'}],
-  [{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'home'}]),
+  [{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'select'}]),
 ]
 for i,(inp,exp) in enumerate(cases,1):
     got=n([dict(x) for x in inp], "open youtube on tv" if i==11 else "home button on tv" if i==12 else "")
