@@ -1,6 +1,7 @@
 import importlib.util, pathlib, sys, types
 # stub resolve_source dependency by loading module with env present; normalize only calls it for media_player+source
-spec = importlib.util.spec_from_file_location('bilbo_agent', '/mnt/elrond/ESSD/agents/bilbo/bridge/bilbo_agent.py')
+import os
+spec = importlib.util.spec_from_file_location('bilbo_agent', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bilbo_agent.py'))
 mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
 mod.find_app_in_request = lambda eid, req: 'YouTube' if 'youtube' in req.lower() else None
 mod.resolve_source = lambda eid, name: {'youtube':'YouTube','jellyfin':'Jellyfin'}.get(name.lower(), name)
