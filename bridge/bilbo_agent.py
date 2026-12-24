@@ -140,12 +140,7 @@ def main():
               f"- Opening or switching to an app (YouTube, Jellyfin, Netflix) = media_player select_source, source = app name. Never media_play for opening an app.\n"
               f"- Play/pause/stop playback = media_player media_play/media_pause/media_stop.\n"
               f"- TV power = media_player turn_on/turn_off.\n"
-              f"- Remote buttons (up, down, left, right, ok, back, home, volume) = remote send_command on TV Remote, command = button name; ok = select.\n"
-              f"Examples:\n"
-              f'"open youtube app on tv" -> [{{domain:media_player, service:select_source, entity_id:media_player.terminal_vision, source:YouTube}}]\n'
-              f'"pause on tv" -> [{{domain:media_player, service:media_pause, entity_id:media_player.terminal_vision}}]\n'
-              f'"home button on tv" -> [{{domain:remote, service:send_command, entity_id:remote.terminal_vision, command:home}}]\n'
-              f'"turn on kitchen light" -> [{{domain:switch, service:turn_on, entity_id:switch.kitchen_light}}]')
+              f"- Remote buttons (up, down, left, right, ok, back, home, volume) = remote send_command on TV Remote, command = button name; ok = select.")
     t0 = time.time()
     hlog(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} request={request!r} model={MODEL}")
     body = {"model": MODEL, "stream": False, "format": schema, "think": False,
