@@ -79,10 +79,10 @@ Rules that follow from the structure:
 - Fixed actions only. No shell, no arbitrary commands, no file writes
   outside Bilbo's own folder. External tools (yt-dlp, mpv) are invoked as
   argv lists with allowlisted inputs, never through a shell.
-- Scenes are exact: `good morning` (Suhas-direct only, adhoc, never
-  scheduled and never sent by Gandalf: Bilbo plays "good vibes" in mpv,
-  then lights), `resume jellyfin`, `i am home` (lights only, never TV),
-  `power down`. No scene ever locks
+- Scenes are exact: `good morning` (adhoc, never scheduled; Suhas direct
+  or Gandalf via Discord on Suhas's word: Bilbo plays "good vibes" in
+  mpv, then lights), `resume jellyfin`, `i am home` (lights only, never
+  TV), `power down`. No scene ever locks
   or unlocks the front door. Lock/unlock is Suhas-to-Bilbo direct only;
   Gandalf is blocked from relaying it, even if asked.
 - Music is adhoc, plus the good-morning expansion above; no other scene plays music. Explicit triggers only:

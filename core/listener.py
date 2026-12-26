@@ -89,8 +89,7 @@ def poll():
         elif content.startswith("GANDALF_HOME"):
             home_req = content[len("GANDALF_HOME"):].strip()
             if GOOD_MORNING_RE.match(home_req):
-                hlog("good morning via gandalf ignored: suhas-direct only, no schedule")
-                react(m["id"], "\u274c")
+                handle_good_morning(m["id"], "gandalf")
                 continue
             if "kill switch" in home_req.lower():
                 handle_chat(home_req, m["id"]); continue
@@ -250,6 +249,12 @@ def run_scene(text, msg_id=None):
     post_log_slice(log_start)
     return out.stdout.strip() == "done"
 
+def handle_good_morning(msg_id=None, source=""):
+    # Adhoc only, no schedule. Suhas direct, or Gandalf via Discord on
+    # Suhas's word: Bilbo plays good vibes in mpv first, then lights.
+    handle_music("play", "good vibes", msg_id, f"good-morning/{source}")
+    run_scene("good morning", msg_id)
+
 def handle_chat(text, msg_id=None):
     low = text.lower()
     query = music.parse_play_command(text)
@@ -277,10 +282,7 @@ def handle_chat(text, msg_id=None):
             raise SystemExit(0)
         return
     if GOOD_MORNING_RE.match(text.strip()):
-        # Suhas-direct only, adhoc, no schedule: Bilbo plays good vibes
-        # in mpv first, then the lights scene. Gandalf never sends this.
-        handle_music("play", "good vibes", msg_id, "good-morning")
-        run_scene("good morning", msg_id)
+        handle_good_morning(msg_id, "suhas-direct")
         return
     if any(scene in low for scene in SCENES):
         run_scene(text, msg_id)

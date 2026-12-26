@@ -61,8 +61,8 @@ current time) is discovered at runtime.
   Gandalf): Bilbo searches public YouTube playlists himself, picks one
   deterministically, reports it, and opens it in a separate mpv window
   (never Firefox) so Suhas controls playback. `stop music` and the kill
-  switch stop only the mpv Bilbo opened. `good morning` from Suhas
-  directly (adhoc, never scheduled, never via Gandalf) also plays
+  switch stop only the mpv Bilbo opened. `good morning` (adhoc, never
+  scheduled; Suhas direct or Gandalf via Discord) also plays
   "good vibes" in mpv before the lights.
 - **Chat** — talks in Discord with a journal and memory of his own.
 
