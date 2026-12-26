@@ -12,10 +12,11 @@ turning the kitchen light on.
 ## How it works
 
 ```
-Discord (private channel)
-   │  GANDALF_TASK / GANDALF_HOME messages, posted via webhook
-   ▼
-core/listener.py      polls Discord, routes messages, keeps chat history
+Discord (private channel)          keyboard in the listener tmux pane
+   │  (remote road)                    │  (local road, no internet)
+   │  GANDALF_TASK / GANDALF_HOME      │  typed commands, same triggers
+   ▼                                   ▼
+core/listener.py      polls Discord + reads keyboard, one router
    │
    ├── home commands ──► core/bilbo_agent.py
    │                        small model guesses the gist (device + action)

@@ -10,10 +10,10 @@ Fixed actions only: route scenes/home/music/chat/tasks, post results.
 No shell, no arbitrary commands. Config: .env in Bilbo's folder.
 See AGENTS.md for the structure and behavior contracts.
 """
-import json, os, re, subprocess, sys, time, urllib.request, urllib.error, pathlib, datetime
+import json, os, re, subprocess, sys, threading, time, urllib.request, urllib.error, pathlib, datetime
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(BASE / "core"))
-import music
+import keyboard, music
 from zoneinfo import ZoneInfo
 def now_line():
     return 'Current date/time (America/Chicago): ' + datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%A %Y-%m-%d %H:%M %Z') + '\n---\n'
@@ -206,12 +206,37 @@ def react(msg_id, emoji):
     except Exception as e:
         hlog(f"react failed: {e}")
 
+_local = threading.local()
+
+def tty_write(text):
+    """Write to the physical terminal (the tmux pane), bypassing the
+    stdout redirect to logs/harness.log in restart.sh."""
+    try:
+        with open("/dev/tty", "w") as tty:
+            tty.write(text)
+    except OSError:
+        print(text, end="", flush=True)
+
+def tty_print(text):
+    tty_write(text + "\n")
+
+def report_text(content):
+    """Feedback goes where the command came from: typed at the station
+    prints in the pane (no internet), Discord posts to Discord."""
+    if getattr(_local, "keyboard", False):
+        tty_print(content)
+    else:
+        post_text(content)
+
 def post_log_slice(start):
     try:
         with HLOG.open() as f:
             f.seek(start); text = f.read()
     except Exception as e:
         text = f"(log slice unavailable: {e})"
+    if getattr(_local, "keyboard", False):
+        tty_print(text.rstrip())
+        return
     boundary = "bilbologboundary"
     payload = json.dumps({"content": "harness log"})
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
@@ -234,7 +259,7 @@ def handle_music(action, payload, msg_id=None, source=""):
     hlog(f"music {action} via {source}: {payload[:80]!r} -> {result.get('message', '')[:160]!r}")
     react(msg_id, "\u2705" if result.get("ok") else "\u274c")
     try:
-        post_text(f"Bilbo music: {result.get('message', '')}")
+        report_text(f"Bilbo music: {result.get('message', '')}")
     except Exception as e:
         hlog(f"music report failed: {e}")
     post_log_slice(log_start)
@@ -255,14 +280,14 @@ def handle_good_morning(msg_id=None, source=""):
     handle_music("play", "good vibes", msg_id, f"good-morning/{source}")
     run_scene("good morning", msg_id)
 
-def handle_chat(text, msg_id=None):
+def handle_chat(text, msg_id=None, source="suhas-direct"):
     low = text.lower()
     query = music.parse_play_command(text)
     if query or music.is_stop_command(text):
         if query:
-            handle_music("play", query, msg_id, "suhas-direct")
+            handle_music("play", query, msg_id, source)
         else:
-            handle_music("stop", "", msg_id, "suhas-direct")
+            handle_music("stop", "", msg_id, source)
         return
     if "kill switch" in low:
         react(msg_id, "\U0001f440")
@@ -273,7 +298,7 @@ def handle_chat(text, msg_id=None):
             before = (before + f" mpv pid={stopped['pid']} ({stopped['message']})").strip()
         hlog(f"kill switch killed: {before or 'nothing running'}")
         try:
-            req(cfg["result_webhook"], data=json.dumps({"content": f"Kill switch: {before or 'nothing running'}"}).encode(), method="POST", headers={"Content-Type": "application/json"})
+            report_text(f"Kill switch: {before or 'nothing running'}")
         except Exception as e:
             hlog(f"kill switch report failed: {e}")
         react(msg_id, "\u2705")
@@ -282,7 +307,7 @@ def handle_chat(text, msg_id=None):
             raise SystemExit(0)
         return
     if GOOD_MORNING_RE.match(text.strip()):
-        handle_good_morning(msg_id, "suhas-direct")
+        handle_good_morning(msg_id, source)
         return
     if any(scene in low for scene in SCENES):
         run_scene(text, msg_id)
@@ -296,8 +321,7 @@ def handle_chat(text, msg_id=None):
         react(msg_id, "✅" if out.stdout.strip() == "done" else "❌")
         post_log_slice(log_start)
         if out.stdout.strip() != "done":
-            payload = json.dumps({"content": f"Home command failed, Aragorn: {out.stdout.strip()[:300]}"})
-            req(cfg["result_webhook"], data=payload.encode(), method="POST", headers={"Content-Type": "application/json"})
+            report_text(f"Home command failed, Aragorn: {out.stdout.strip()[:300]}")
         return
     model = cfg.get("BILBO_CHAT_MODEL", "llama3.1:8b")
     base = BASE
@@ -334,10 +358,23 @@ def handle_chat(text, msg_id=None):
     result = result.strip()[:1900]
     hist += [{"role": "Aragorn", "content": text}, {"role": "Bilbo", "content": result}]
     CHAT_HISTORY.write_text(json.dumps(hist[-24:]))
-    payload = json.dumps({"content": result})
-    req(cfg["result_webhook"], data=payload.encode(), method="POST",
-        headers={"Content-Type": "application/json"})
+    report_text(result)
     hlog("chat reply posted")
+
+def keyboard_loop():
+    """Text typed at the station, in this tmux pane: same router as
+    Discord, no internet. Physical keyboard = Suhas direct."""
+    _local.keyboard = True
+    def handle(text):
+        hlog(f"keyboard command: {text[:60]!r}")
+        try:
+            handle_chat(text, None, source="keyboard")
+        except Exception as e:
+            hlog(f"keyboard command failed: {e}")
+            tty_print(f"Bilbo: command failed: {e}")
+    tty_print("Bilbo keyboard input ready. Type a command, e.g. play trance on rivendell")
+    keyboard.read_commands(sys.stdin, handle,
+                           prompt=lambda: tty_write(keyboard.PROMPT))
 
 if __name__ == "__main__":
     hlog("bilbo listener up", flush=True)
@@ -348,7 +385,10 @@ if __name__ == "__main__":
     except Exception as e:
         hlog(f"preload failed: {e}")
     skip_unread()
-while True:
+    if sys.stdin.isatty():
+        threading.Thread(target=keyboard_loop, daemon=True).start()
+        hlog("keyboard input thread up", flush=True)
+    while True:
         try:
             poll()
         except Exception as e:

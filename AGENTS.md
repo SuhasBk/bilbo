@@ -79,6 +79,10 @@ Rules that follow from the structure:
 - Fixed actions only. No shell, no arbitrary commands, no file writes
   outside Bilbo's own folder. External tools (yt-dlp, mpv) are invoked as
   argv lists with allowlisted inputs, never through a shell.
+- Two input doors, one router: Discord (remote) and the physical
+  keyboard in the listener's tmux pane (local, no internet; typed
+  commands route through the same `handle_chat`, feedback prints in
+  the pane). Physical keyboard is Suhas-direct trust.
 - Scenes are exact: `good morning` (adhoc, never scheduled; Suhas direct
   or Gandalf via Discord on Suhas's word: Bilbo plays "good vibes" in
   mpv, then lights), `resume jellyfin`, `i am home` (lights only, never
