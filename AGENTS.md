@@ -102,7 +102,9 @@ Rules that follow from the structure:
   Gandalf lands on the Palantir without Suhas's explicit approval of
   that exact message first — every command goes through him, like
   Rivendell SSH. One yes, one message; a yes for one message approves
-  nothing else. Gandalf shows the exact text, waits, then sends.**
+  nothing else. Gandalf shows the exact text, waits, then sends.
+  Only standing exceptions (Suhas, Dec 25, 2026): the weekly backup
+  verification message and Fellowship job-filter batches.**
 - Feedback is part of the contract: pickup/completion reactions and the
   harness log slice for scenes, home, and music commands. A command that
   fails says so in the Palantir; silence is a bug.
