@@ -141,6 +141,9 @@ def main():
         if a["service"] == "select_source" and prev and prev["service"] == "turn_on":
             hlog("waiting 8s for tv wake before select_source")
             time.sleep(8)
+        if a["service"] == "send_command" and prev and prev["service"] == "select_source":
+            hlog("waiting 10s for app load before remote buttons")
+            time.sleep(10)
         args = {"domain": a["domain"], "service": a["service"], "entity_id": a["entity_id"]}
         if a["service"] == "send_command" and a.get("command"):
             args["data"] = {"command": a["command"]}
