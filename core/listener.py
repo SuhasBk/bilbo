@@ -88,6 +88,10 @@ def poll():
             hlog("backup verify run", flush=True)
         elif content.startswith("GANDALF_HOME"):
             home_req = content[len("GANDALF_HOME"):].strip()
+            if GOOD_MORNING_RE.match(home_req):
+                hlog("good morning via gandalf ignored: suhas-direct only, no schedule")
+                react(m["id"], "\u274c")
+                continue
             if "kill switch" in home_req.lower():
                 handle_chat(home_req, m["id"]); continue
             out = subprocess.run(["python3", str((BASE / "core/bilbo_agent.py"))],
@@ -190,7 +194,8 @@ def post_result(task_id, path, note):
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
 CHAT_HISTORY = (BASE / "state/chat-history.json")
-SCENES = ("good morning", "resume jellyfin", "i am home", "power down")
+SCENES = ("resume jellyfin", "i am home", "power down")
+GOOD_MORNING_RE = re.compile(r"^good morning[.!]?$", re.I)
 HOME_WORDS = ("light", "lights", "thermostat", "temperature", "tv", "turn on", "turn off", "button", "remote")
 
 def react(msg_id, emoji):
@@ -236,6 +241,15 @@ def handle_music(action, payload, msg_id=None, source=""):
     post_log_slice(log_start)
     return result
 
+def run_scene(text, msg_id=None):
+    react(msg_id, "\U0001f440")
+    log_start = HLOG.stat().st_size if HLOG.exists() else 0
+    out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")], input=text, capture_output=True, text=True, timeout=300)
+    hlog(f"scene {text[:60]!r} -> {out.stdout.strip()!r}")
+    react(msg_id, "\u2705" if out.stdout.strip() == "done" else "\u274c")
+    post_log_slice(log_start)
+    return out.stdout.strip() == "done"
+
 def handle_chat(text, msg_id=None):
     low = text.lower()
     query = music.parse_play_command(text)
@@ -262,13 +276,14 @@ def handle_chat(text, msg_id=None):
             hlog("kill switch nuke: harness exiting"); subprocess.run(["tmux","kill-server"], capture_output=True)
             raise SystemExit(0)
         return
+    if GOOD_MORNING_RE.match(text.strip()):
+        # Suhas-direct only, adhoc, no schedule: Bilbo plays good vibes
+        # in mpv first, then the lights scene. Gandalf never sends this.
+        handle_music("play", "good vibes", msg_id, "good-morning")
+        run_scene("good morning", msg_id)
+        return
     if any(scene in low for scene in SCENES):
-        react(msg_id, "\U0001f440")
-        log_start = HLOG.stat().st_size if HLOG.exists() else 0
-        out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")], input=text, capture_output=True, text=True, timeout=300)
-        hlog(f"scene {text[:60]!r} -> {out.stdout.strip()!r}")
-        react(msg_id, "\u2705" if out.stdout.strip() == "done" else "\u274c")
-        post_log_slice(log_start)
+        run_scene(text, msg_id)
         return
     if any(w in low for w in HOME_WORDS):
         react(msg_id, "👀")
