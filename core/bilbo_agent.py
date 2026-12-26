@@ -113,8 +113,13 @@ def transition_delay(prev, cur):
         return 10  # Roku wake before app-open
     if cur["service"] == "send_command" and prev["service"] == "select_source":
         return 10  # app load before remote buttons
-    if prev["service"] == "send_command" and prev.get("command") == "down":
-        return 2  # let the UI settle after a down press
+    return 0
+
+def post_action_delay(action):
+    """Seconds the harness waits after an action, incl. the final one.
+    Remote presses get 2s for the UI to settle: down, select, select."""
+    if action["service"] == "send_command" and action.get("command") in ("down", "select"):
+        return 2
     return 0
 
 def main():
@@ -167,6 +172,10 @@ def main():
         hlog(f"call {time.time()-t1:.1f}s {args} -> {json.dumps(result)}")
         if '"success":false' in json.dumps(result) or '"success": false' in json.dumps(result):
             ok = False
+        settle = post_action_delay(a)
+        if settle:
+            hlog(f"waiting {settle}s after {a.get('command')} press")
+            time.sleep(settle)
         prev = a
     print("done" if ok and actions else f"failed: {actions}")
 
