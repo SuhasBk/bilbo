@@ -110,7 +110,7 @@ def transition_delay(prev, cur):
     if not prev:
         return 0
     if cur["service"] == "select_source" and prev["service"] == "turn_on":
-        return 8  # Roku wake before app-open
+        return 10  # Roku wake before app-open
     if cur["service"] == "send_command" and prev["service"] == "select_source":
         return 10  # app load before remote buttons
     if prev["service"] == "send_command" and prev.get("command") == "down":
