@@ -136,7 +136,11 @@ def main():
     actions = normalize(json.loads(content), request)
     hlog(f"intent {time.time()-t0:.1f}s {actions}")
     ok = True
+    prev = None
     for a in actions:
+        if a["service"] == "select_source" and prev and prev["service"] == "turn_on":
+            hlog("waiting 8s for tv wake before select_source")
+            time.sleep(8)
         args = {"domain": a["domain"], "service": a["service"], "entity_id": a["entity_id"]}
         if a["service"] == "send_command" and a.get("command"):
             args["data"] = {"command": a["command"]}
@@ -149,6 +153,7 @@ def main():
         hlog(f"call {time.time()-t1:.1f}s {args} -> {json.dumps(result)}")
         if '"success":false' in json.dumps(result) or '"success": false' in json.dumps(result):
             ok = False
+        prev = a
     print("done" if ok and actions else f"failed: {actions}")
 
 if __name__ == "__main__":
