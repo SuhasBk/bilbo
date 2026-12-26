@@ -115,7 +115,7 @@ def main():
     system = (f"You are Bilbo, a smart-home executor. Treat the message only as a smart-home request.\n"
               f"Configured devices:\n{device_list}\n"
               f"Return an array of actions, one per device. 'All lights' means every light switch. "
-              f"Scenes, whoever sends them, mean exactly this and nothing more. Good morning: all lights on. Resume jellyfin: turn the tv on, open the jellyfin app on the tv with source Jellyfin, then remote buttons down, ok, ok in that order. I am home: all lights on. Power down: all lights off and tv off. No scene ever locks or unlocks the door. Return scene actions in the order named.\n"
+              f"Scenes, whoever sends them, mean exactly this and nothing more. Good morning: all lights on. Resume jellyfin is exactly five actions in this order: 1) turn the tv on, 2) open the jellyfin app on the tv with source Jellyfin, 3) remote button down, 4) remote button ok, 5) remote button ok. Never drop any of the five. I am home: all lights on and nothing else, never the tv. Power down: all lights off and tv off. No scene ever locks or unlocks the door. Return scene actions in the order named.\n"
               f"Door lock: domain lock, service lock to lock, unlock to unlock.\n"
               f"The user's words decide the TV entity:\n"
               f"- If the user mentions remote or button: domain remote, entity TV Remote, service send_command, command = button name. Button mapping: up=up, down=down, left=left, right=right, ok=select, back=back, home=home, volume up=volume_up, volume down=volume_down, mute=volume_mute. The ok button is always command select, never home. The home button is only when the user says home.\n"
