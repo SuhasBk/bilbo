@@ -25,3 +25,8 @@ for cat in ["INPUT", "THINK", "MCP-CALL", "MCP-DISCOVER", "HA-RESULT",
     assert cat in hlog.COLORS, cat
 print("hlog cases ok")
 print("ALL HLOG TESTS PASS")
+
+# regression: listener references HLOG for log slices; it must be imported
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "listener.py")).read()
+assert "LOG as HLOG" in src, "listener must import LOG as HLOG from hlog"
+print("listener HLOG regression ok")

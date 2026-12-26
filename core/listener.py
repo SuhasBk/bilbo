@@ -14,7 +14,7 @@ import json, os, re, subprocess, sys, threading, time, urllib.request, urllib.er
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(BASE / "core"))
 import keyboard, music
-from hlog import hlog
+from hlog import hlog, LOG as HLOG
 from zoneinfo import ZoneInfo
 def now_line():
     return 'Current date/time (America/Chicago): ' + datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%A %Y-%m-%d %H:%M %Z') + '\n---\n'
