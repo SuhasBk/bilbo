@@ -385,9 +385,11 @@ if __name__ == "__main__":
     except Exception as e:
         hlog(f"preload failed: {e}")
     skip_unread()
-    if sys.stdin.isatty():
+    if os.environ.get("BILBO_KEYBOARD") == "1" and sys.stdin.isatty():
         threading.Thread(target=keyboard_loop, daemon=True).start()
-        hlog("keyboard input thread up", flush=True)
+        hlog("keyboard input thread up (interactive mode)", flush=True)
+    else:
+        hlog("discord-only mode (keyboard off; restart.sh --keyboard enables)", flush=True)
     while True:
         try:
             poll()
