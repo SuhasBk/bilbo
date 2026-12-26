@@ -15,9 +15,9 @@ turning the kitchen light on.
 Discord (private channel)
    │  GANDALF_TASK / GANDALF_HOME messages, posted via webhook
    ▼
-bridge/listener.py      polls Discord, routes messages, keeps chat history
+core/listener.py      polls Discord, routes messages, keeps chat history
    │
-   ├── home commands ──► bridge/bilbo_agent.py
+   ├── home commands ──► core/bilbo_agent.py
    │                        small model guesses the gist (device + action)
    │                        normalize() enforces the exact contract in code
    │                        Home Assistant MCP executes
@@ -57,6 +57,11 @@ current time) is discovered at runtime.
   disqualifiers, quoting the exact line. Narrows, never approves.
 - **Backup verifier** — checks the checksum of the weekly encrypted backup
   when it lands.
+- **Adhoc music** — `play <query> on rivendell` in Discord (or via
+  Gandalf): Bilbo searches public YouTube playlists himself, picks one
+  deterministically, reports it, and opens it in a separate mpv window
+  (never Firefox) so Suhas controls playback. `stop music` and the kill
+  switch stop only the mpv Bilbo opened. Music is never part of a scene.
 - **Chat** — talks in Discord with a journal and memory of his own.
 
 ## Safety shape
@@ -68,8 +73,8 @@ current time) is discovered at runtime.
   entity list. Nothing sensitive in code.
 - `journal.md`, `memory.md`, `soul.md`, chat history, logs, and backups
   are gitignored and never leave the machine.
-- Unit tests (`bridge/test_normalize.py`) cover the intent contract and
-  run on every deployment.
+- Unit tests (`core/test_*.py`) cover the intent and music contracts
+  and run before every push and every restart.
 
 ## Setup
 
@@ -80,19 +85,23 @@ current time) is discovered at runtime.
    - `BILBO_HOME`, `BILBO_DISK`, `OLLAMA_URL` — paths and local services
    - `ENTITIES` — `Name=entity_id;Name=entity_id;…`
 2. Write your own `soul.md` / `memory.md` (they're yours, not shipped).
-3. Run `bridge/listener.py`, or use `rivendell-boot.sh` to bring the whole
+3. Run `core/listener.py`, use `./restart.sh` to pull + test + restart, or use `rivendell-boot.sh` to bring the whole
    valley up at boot (Docker, Ollama, listener in tmux).
-4. Run the tests: `python3 bridge/test_normalize.py`
+4. Run the tests: `python3 core/test_normalize.py && python3 core/test_music.py`
 
 ## Files
 
 | File | Role |
 |---|---|
-| `bridge/listener.py` | Discord polling, routing, chat, task runner |
-| `bridge/bilbo_agent.py` | Home-command intents, `normalize()`, HA MCP calls |
-| `bridge/test_normalize.py` | Unit tests for the intent contract |
-| `bridge/watchdog.py` | Health checks, backup verification, breach alerts |
-| `bridge/discover_entities.py` | Helper to find HA entity IDs |
+| `core/listener.py` | Discord polling, routing, chat, task runner |
+| `core/bilbo_agent.py` | Home-command intents, `normalize()`, HA MCP calls |
+| `core/music.py` | Adhoc music: playlist search/pick, mpv play/stop |
+| `core/bilbo_mcp.py` | Tools Bilbo calls (health, backup, music) |
+| `core/test_normalize.py` | Unit tests for the intent contract |
+| `core/test_music.py` | Unit tests for music triggers/pick/stop |
+| `AGENTS.md` | Structure and behavior rules for anyone changing Bilbo |
+| `core/watchdog.py` | Health checks, backup verification, breach alerts |
+| `core/discover_entities.py` | Helper to find HA entity IDs |
 | `rivendell-boot.sh` | Idempotent boot script |
 | `.env.example` | Every config key, no values |
 

@@ -11,7 +11,7 @@ HA = env["HA_MCP_URL"]
 def post(body):
     req = urllib.request.Request(HA, data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                 "User-Agent": "elrond-discover/1.0"})
+                 "User-Agent": "bilbo-discover/1.0"})
     with urllib.request.urlopen(req, timeout=60) as r: raw = r.read().decode()
     for line in raw.splitlines():
         if line.startswith("data:"): raw = line[5:].strip()

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Elrond home agent: structured intent (Jarvis-style) -> HA MCP. Fire-and-forget."""
+"""Bilbo home agent: structured intent -> HA MCP. Fire-and-forget."""
 import json, os, pathlib, sys, time, urllib.request
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
 
-BASE = BASE
 env = {}
-for line in (BASE / ".env").read_text().splitlines():
+_env_file = BASE / ".env"
+for line in (_env_file.read_text().splitlines() if _env_file.exists() else []):
     if "=" in line and not line.startswith("#"):
         k, v = line.split("=", 1); env[k.strip()] = v.strip()
 MODEL = env.get("BILBO_MODEL", "qwen3.5:9b")
-HA_MCP_URL = env["HA_MCP_URL"]
+HA_MCP_URL = env.get("HA_MCP_URL", "")
 log = BASE / "logs" / "harness.log"
 
 def hlog(msg):
@@ -26,7 +26,10 @@ def entities():
                 name, eid = pair.split("=", 1)
                 out.append((name.strip(), eid.strip()))
         return out
-    for line in (BASE / "state/entities.txt").read_text().splitlines():
+    entities_file = BASE / "state/entities.txt"
+    if not entities_file.exists():
+        return []
+    for line in entities_file.read_text().splitlines():
         line = line.strip().strip('"')
         if not line: continue
         eid = line.split()[0].strip('"')

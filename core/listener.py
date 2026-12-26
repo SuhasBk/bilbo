@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Elrond bridge listener (runs on Rivendell).
+"""Bilbo listener (runs on Rivendell).
 
 Polls a private Discord channel for GANDALF_TASK messages (posted by
 Gandalf via webhook, task text as file attachment), runs the task on a
 local Ollama model, and posts BILBO_RESULT back via webhook with the
 output file attached.
 
-Fixed actions only: write task file, run allowlisted model, post result.
-No shell, no arbitrary commands. Config: " + os.environ.get("BILBO_DISK", "/") + "/agents/bilbo/.env
-{"bot_token": "...", "channel_id": "...", "result_webhook": "..."}
+Fixed actions only: route scenes/home/music/chat/tasks, post results.
+No shell, no arbitrary commands. Config: .env in Bilbo's folder.
+See AGENTS.md for the structure and behavior contracts.
 """
 import json, os, re, subprocess, sys, time, urllib.request, urllib.error, pathlib, datetime
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(BASE / "core"))
+import music
 from zoneinfo import ZoneInfo
 def now_line():
     return 'Current date/time (America/Chicago): ' + datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%A %Y-%m-%d %H:%M %Z') + '\n---\n'
 
-ENV = None  # loaded below from " + os.environ.get("BILBO_DISK", "/") + "/agents/bilbo/.env
 STATE = (BASE / "state/state.json")
 INBOX = (BASE / "tasks/inbox")
 DONE = (BASE / "tasks/done")
@@ -43,7 +44,7 @@ if not STATE.exists():
 state = json.loads(STATE.read_text())
 
 def req(url, data=None, headers=None, method=None):
-    h = {"User-Agent": "DiscordBot (https://example.invalid/elrond-bridge, 1.0)"}
+    h = {"User-Agent": "DiscordBot (https://example.invalid/bilbo-bridge, 1.0)"}
     if headers: h.update(headers)
     r = urllib.request.Request(url, data=data, headers=h, method=method)
     try:
@@ -69,13 +70,22 @@ def poll():
     for m in sorted(msgs, key=lambda x: int(x["id"])):
         state["last_id"] = m["id"]; save_state()
         content = m.get("content", "")
-        hlog(f"seen {m['id']} author={m.get('author',{}).get('username')} content={content[:60]!r} atts={len(m.get('attachments',[]))}", flush=True)
+        hlog(f"seen {m['id']} author={m.get('author',{}).get('username')} author_id={m.get('author',{}).get('id')} content={content[:60]!r} atts={len(m.get('attachments',[]))}", flush=True)
         if content.startswith("GANDALF_"):
             react(m["id"], "\U0001f440")
         if content.startswith("GANDALF_TASK"):
             handle(m, content)
         elif content.startswith("GANDALF_HEALTH"):
             handle_health()
+        elif content.startswith("GANDALF_MUSIC"):
+            payload = content[len("GANDALF_MUSIC"):].strip()
+            if music.is_stop_command(payload) or payload.lower() == "stop":
+                handle_music("stop", "", m["id"], "gandalf")
+            else:
+                handle_music("play", payload, m["id"], "gandalf")
+        elif content.startswith("GANDALF_VERIFY_BACKUP"):
+            subprocess.run(["python3", str((BASE / "core/watchdog.py")), "--verify-backup"], timeout=300)
+            hlog("backup verify run", flush=True)
         elif content.startswith("GANDALF_HOME"):
             home_req = content[len("GANDALF_HOME"):].strip()
             if "kill switch" in home_req.lower():
@@ -84,16 +94,13 @@ def poll():
                                  input=home_req, capture_output=True, text=True, timeout=300)
             if out.stdout.strip() != "done":
                 DONE.mkdir(parents=True, exist_ok=True)
-                pth = DONE / "home-elrond.md"; pth.write_text(out.stdout.strip() + "\n")
-                post_result("home-elrond", pth, "Elrond home failed")
+                pth = DONE / "home.md"; pth.write_text(out.stdout.strip() + "\n")
+                post_result("home", pth, "Bilbo home failed")
             if out.stderr.strip(): hlog(f"home stderr: {out.stderr.strip()[-500:]}")
-            hlog(f"home via elrond agent: {home_req!r}", flush=True)
+            hlog(f"home via bilbo agent: {home_req!r}", flush=True)
         elif content and not m.get("author", {}).get("bot") and not content.startswith(("GANDALF_", "BILBO_")):
             react(m["id"], "\U0001f440")
-            handle_chat(content, m["id"])
-        elif content.startswith("GANDALF_VERIFY_BACKUP"):
-            subprocess.run(["python3", str((BASE / "core/watchdog.py")), "--verify-backup"], timeout=300)
-            hlog("backup verify run", flush=True)
+            handle_chat(content, m["id"], m.get("author", {}).get("id"))
 
 def handle(m, content):
     parts = content.split()
@@ -107,7 +114,7 @@ def handle(m, content):
     if not atts:
         post_result(task_id, None, "no task attachment")
         return
-    dl = urllib.request.Request(atts[0]["url"], headers={"User-Agent": "DiscordBot (https://example.invalid/elrond-bridge, 1.0)"})
+    dl = urllib.request.Request(atts[0]["url"], headers={"User-Agent": "DiscordBot (https://example.invalid/bilbo-bridge, 1.0)"})
     with urllib.request.urlopen(dl, timeout=60) as r:
         task_text = r.read().decode("utf-8", "replace")
     INBOX.mkdir(parents=True, exist_ok=True); DONE.mkdir(parents=True, exist_ok=True)
@@ -170,7 +177,7 @@ def handle_health():
     hlog("health report sent", flush=True)
 
 def post_result(task_id, path, note):
-    boundary = "elrondbridgeboundary"
+    boundary = "bilbobridgeboundary"
     payload = json.dumps({"content": f"BILBO_RESULT {task_id} {note}"})
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
             f"Content-Type: application/json\r\n\r\n{payload}\r\n").encode()
@@ -212,12 +219,44 @@ def post_log_slice(start):
     req(cfg["result_webhook"], data=body, method="POST",
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
-def handle_chat(text, msg_id=None):
+def post_text(content):
+    req(cfg["result_webhook"], data=json.dumps({"content": content[:1900]}).encode(),
+        method="POST", headers={"Content-Type": "application/json"})
+
+def handle_music(action, payload, msg_id=None, source=""):
+    react(msg_id, "\U0001f440")
+    log_start = HLOG.stat().st_size if HLOG.exists() else 0
+    result = music.stop_mpv() if action == "stop" else music.play(payload, source=source)
+    hlog(f"music {action} via {source}: {payload[:80]!r} -> {result.get('message', '')[:160]!r}")
+    react(msg_id, "\u2705" if result.get("ok") else "\u274c")
+    try:
+        post_text(f"Bilbo music: {result.get('message', '')}")
+    except Exception as e:
+        hlog(f"music report failed: {e}")
+    post_log_slice(log_start)
+    return result
+
+def handle_chat(text, msg_id=None, author_id=None):
     low = text.lower()
+    query = music.parse_play_command(text)
+    if query or music.is_stop_command(text):
+        allowed_id = cfg.get("SUHAS_DISCORD_ID", "").strip()
+        if allowed_id and author_id is not None and str(author_id) != allowed_id:
+            hlog(f"music trigger ignored from author_id={author_id}")
+            react(msg_id, "\u274c")
+            return
+        if query:
+            handle_music("play", query, msg_id, "suhas-direct")
+        else:
+            handle_music("stop", "", msg_id, "suhas-direct")
+        return
     if "kill switch" in low:
         react(msg_id, "\U0001f440")
         before = subprocess.run(["pgrep","-af","bilbo_agent.py"], capture_output=True, text=True).stdout.strip()
         subprocess.run(["pkill","-f","bilbo_agent.py"], capture_output=True)
+        stopped = music.stop_mpv()
+        if stopped.get("stopped"):
+            before = (before + f" mpv pid={stopped['pid']} ({stopped['message']})").strip()
         hlog(f"kill switch killed: {before or 'nothing running'}")
         try:
             req(cfg["result_webhook"], data=json.dumps({"content": f"Kill switch: {before or 'nothing running'}"}).encode(), method="POST", headers={"Content-Type": "application/json"})
@@ -261,7 +300,7 @@ def handle_chat(text, msg_id=None):
         try: hist = json.loads(CHAT_HISTORY.read_text())[-12:]
         except Exception: hist = []
     convo = "\n".join(f"{h['role']}: {h['content']}" for h in hist)
-    prompt = prefix + now_line() + (f"Recent conversation with Aragorn:\n{convo}\n---\n" if convo else "") + f"Aragorn says: {text}\nReply as Elrond, directly to Aragorn.\n\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of private reflection.\n"
+    prompt = prefix + now_line() + (f"Recent conversation with Aragorn:\n{convo}\n---\n" if convo else "") + f"Aragorn says: {text}\nReply as Bilbo, directly to Aragorn.\n\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of private reflection.\n"
     hlog(f"chat from aragorn: {text[:60]!r}")
     try:
         body = {"model": model, "stream": False, "think": False,
@@ -281,7 +320,7 @@ def handle_chat(text, msg_id=None):
             with open(base / "identity/journal.md", "a") as f:
                 f.write(f"\n## {datetime.datetime.now().isoformat(timespec='seconds')} chat\n{journal}\n")
     result = result.strip()[:1900]
-    hist += [{"role": "Aragorn", "content": text}, {"role": "Elrond", "content": result}]
+    hist += [{"role": "Aragorn", "content": text}, {"role": "Bilbo", "content": result}]
     CHAT_HISTORY.write_text(json.dumps(hist[-24:]))
     payload = json.dumps({"content": result})
     req(cfg["result_webhook"], data=payload.encode(), method="POST",
@@ -289,11 +328,11 @@ def handle_chat(text, msg_id=None):
     hlog("chat reply posted")
 
 if __name__ == "__main__":
-    hlog("elrond bridge listener up", flush=True)
+    hlog("bilbo listener up", flush=True)
     try:
         subprocess.run(["ollama", "run", "--keepalive", "8760h", cfg.get("BILBO_MODEL", "llama3.1:8b")],
                        input="ping", capture_output=True, text=True, timeout=300)
-        hlog("elrond model pinned resident", flush=True)
+        hlog("bilbo model pinned resident", flush=True)
     except Exception as e:
         hlog(f"preload failed: {e}")
     skip_unread()
