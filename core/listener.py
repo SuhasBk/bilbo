@@ -28,7 +28,6 @@ HLOG = (BASE / "logs/harness.log")
 def hlog(msg, **kw):
     HLOG.parent.mkdir(parents=True, exist_ok=True)
     line = f"{time.strftime('%F %T')} {msg}"
-    print(line, flush=True)
     with HLOG.open("a") as f: f.write(line + "\n")
 def load_env():
     env = {}
