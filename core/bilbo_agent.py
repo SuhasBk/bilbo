@@ -140,7 +140,7 @@ def main():
               f"- If the user mentions tv: domain media_player, entity TV. Opening or switching to an app = select_source with source = app name, never media_play. Play/pause/stop always = media_player media_play/media_pause/media_stop, even if the user says remote. Pause is always media_pause, never media_play, never a remote command. Exactly one action for playback requests. Power = turn_on/turn_off. If the user gives a YouTube link or video id to play on tv: domain media_player, entity TV, service play_media, video_id = the 11-character video id from the link, exactly one action.")
     t0 = time.time()
     hlog(f"request={request!r} model={MODEL}", cat="INPUT")
-    body = {"model": MODEL, "stream": False, "format": schema, "think": False,
+    body = {"model": MODEL, "stream": False, "format": schema, "think": False, "keep_alive": -1,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": request}],
             "options": {"num_ctx": 2048, "num_predict": 1024, "temperature": 0.1}}
     req = urllib.request.Request(os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat", data=json.dumps(body).encode(),

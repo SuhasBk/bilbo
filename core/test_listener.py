@@ -23,3 +23,10 @@ assert "threading.Thread(target=warm, daemon=True).start()" in src
 assert "already resident, pin skipped" in src
 print("listener pin cases ok")
 print("ALL LISTENER TESTS PASS")
+
+# regression: API chat calls must carry keep_alive -1, else Ollama resets
+# the pin to its short default after every request (Dec 26: UNTIL 7 min)
+agent_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "bilbo_agent.py")).read()
+assert '"keep_alive": -1' in agent_src, "bilbo_agent API body must pin keep_alive"
+assert '"keep_alive": -1' in src, "listener chat API body must pin keep_alive"
+print("keep_alive regression ok")

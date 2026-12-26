@@ -335,7 +335,7 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
     prompt = prefix + now_line() + (f"Recent conversation with Aragorn:\n{convo}\n---\n" if convo else "") + f"Aragorn says: {text}\nReply as Bilbo, directly to Aragorn.\n\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of private reflection.\n"
     hlog(f"chat from aragorn: {text[:60]!r}", cat="INPUT")
     try:
-        body = {"model": model, "stream": False, "think": False,
+        body = {"model": model, "stream": False, "think": False, "keep_alive": -1,
                 "messages": [{"role": "user", "content": prompt}],
                 "options": {"num_predict": 300, "num_ctx": 4096}}
         r = urllib.request.Request(os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434") + "/api/chat", data=json.dumps(body).encode(),
