@@ -3,11 +3,11 @@
 Posts BILBO_RESULT watchdog via Discord webhook only on breach/change.
 Also: --verify-backup checksums newest Gandalf archive and reports.
 """
-import json, os, pathlib, re, subprocess, sys, urllib.request, hashlib
+import json, os, pathlib, re, subprocess, sys, time, urllib.request, hashlib
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
 
 CFG = None
-STATE = (BASE / "watchdog-state.json")
+STATE = (BASE / "state/watchdog-state.json")
 def load_env():
     env = {}
     p = (BASE / ".env")
@@ -69,7 +69,25 @@ def check():
             problems.append(f"systemd service {svc} not active")
     return problems
 
+
+def prune_tasks(days=7):
+    cutoff = time.time() - days * 86400
+    removed = 0
+    for sub in ("tasks/inbox", "tasks/done"):
+        d = BASE / sub
+        if not d.exists():
+            continue
+        for f in d.iterdir():
+            if f.is_file() and f.stat().st_mtime < cutoff:
+                f.unlink(); removed += 1
+    if removed:
+        log = BASE / "logs/harness.log"
+        with log.open("a") as fh:
+            fh.write(time.strftime("%Y-%m-%d %H:%M:%S") + f" watchdog pruned {removed} task files older than {days} days\n")
+    return removed
+
 def watchdog():
+    prune_tasks()
     problems = check()
     sig = "|".join(sorted(problems))
     prev = ""

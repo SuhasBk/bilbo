@@ -17,7 +17,7 @@ def now_line():
     return 'Current date/time (America/Chicago): ' + datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%A %Y-%m-%d %H:%M %Z') + '\n---\n'
 
 ENV = None  # loaded below from " + os.environ.get("BILBO_DISK", "/") + "/agents/bilbo/.env
-STATE = (BASE / "state.json")
+STATE = (BASE / "state/state.json")
 INBOX = (BASE / "tasks/inbox")
 DONE = (BASE / "tasks/done")
 MODELS = {"llama3.1:8b", "qwen2.5-coder:7b", "qwen3.5:9b", "qwen3:4b", "qwen3:4b-instruct-2507-q4_K_M"}
@@ -57,6 +57,13 @@ def req(url, data=None, headers=None, method=None):
 def save_state():
     STATE.write_text(json.dumps(state))
 
+def skip_unread():
+    try:
+        msgs = req(f"{API}/channels/{cfg['channel_id']}/messages?limit=1", headers={"Authorization": f"Bot {cfg['bot_token']}"})
+        if msgs:
+            state["last_id"] = msgs[0]["id"]; save_state(); hlog(f"startup skip unread to {state['last_id']}")
+    except Exception as e:
+        hlog(f"skip_unread failed: {e}")
 def poll():
     url = f"{API}/channels/{cfg['channel_id']}/messages?after={state['last_id']}&limit=20"
     msgs = req(url, headers={"Authorization": f"Bot {cfg['bot_token']}"})
@@ -64,13 +71,17 @@ def poll():
         state["last_id"] = m["id"]; save_state()
         content = m.get("content", "")
         hlog(f"seen {m['id']} author={m.get('author',{}).get('username')} content={content[:60]!r} atts={len(m.get('attachments',[]))}", flush=True)
+        if content.startswith("GANDALF_"):
+            react(m["id"], "\U0001f440")
         if content.startswith("GANDALF_TASK"):
             handle(m, content)
         elif content.startswith("GANDALF_HEALTH"):
             handle_health()
         elif content.startswith("GANDALF_HOME"):
             home_req = content[len("GANDALF_HOME"):].strip()
-            out = subprocess.run(["python3", str((BASE / "bridge/bilbo_agent.py"))],
+            if "kill switch" in home_req.lower():
+                handle_chat(home_req, m["id"]); continue
+            out = subprocess.run(["python3", str((BASE / "core/bilbo_agent.py"))],
                                  input=home_req, capture_output=True, text=True, timeout=300)
             if out.stdout.strip() != "done":
                 DONE.mkdir(parents=True, exist_ok=True)
@@ -79,9 +90,10 @@ def poll():
             if out.stderr.strip(): hlog(f"home stderr: {out.stderr.strip()[-500:]}")
             hlog(f"home via elrond agent: {home_req!r}", flush=True)
         elif content and not m.get("author", {}).get("bot") and not content.startswith(("GANDALF_", "BILBO_")):
+            react(m["id"], "\U0001f440")
             handle_chat(content, m["id"])
         elif content.startswith("GANDALF_VERIFY_BACKUP"):
-            subprocess.run(["python3", str((BASE / "bridge/watchdog.py")), "--verify-backup"], timeout=300)
+            subprocess.run(["python3", str((BASE / "core/watchdog.py")), "--verify-backup"], timeout=300)
             hlog("backup verify run", flush=True)
 
 def handle(m, content):
@@ -102,13 +114,13 @@ def handle(m, content):
     INBOX.mkdir(parents=True, exist_ok=True); DONE.mkdir(parents=True, exist_ok=True)
     (INBOX / f"{task_id}.txt").write_text(task_text)
     bare = task_id.startswith("job-filter-")
-    soul = ((BASE / "soul.md"))
-    mem = ((BASE / "memory.md"))
+    soul = ((BASE / "identity/soul.md"))
+    mem = ((BASE / "identity/memory.md"))
     prefix = ""
     if not bare:
         if soul.exists(): prefix += soul.read_text()[:2000] + "\n"
         if mem.exists(): prefix += mem.read_text()[:3000] + "\n---\n"
-        journal = ((BASE / "journal.md"))
+        journal = ((BASE / "identity/journal.md"))
         if journal.exists(): prefix += "Your journal, your own past reflections:\n" + journal.read_text()[-3000:] + "\n---\n"
         task_text = prefix + now_line() + task_text + "\n\n---\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of your own private reflection on this exchange, for your journal. Write only what is true; invent nothing.\n"
     hlog(f"running {task_id} on {model}", flush=True)
@@ -123,7 +135,7 @@ def handle(m, content):
         journal = journal.strip()[:1000]
         if journal:
             import datetime
-            jpath = (BASE / "journal.md")
+            jpath = (BASE / "identity/journal.md")
             with open(jpath, "a") as f:
                 f.write(f"\n## {datetime.datetime.now().isoformat(timespec='seconds')} {task_id}\n{journal}\n")
         result = result.rstrip() + "\n"
@@ -171,7 +183,8 @@ def post_result(task_id, path, note):
     req(cfg["result_webhook"], data=body, method="POST",
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
-CHAT_HISTORY = (BASE / "chat-history.json")
+CHAT_HISTORY = (BASE / "state/chat-history.json")
+SCENES = ("good morning", "resume jellyfin", "i am home", "power down")
 HOME_WORDS = ("light", "lights", "thermostat", "temperature", "tv", "turn on", "turn off", "button", "remote")
 
 def react(msg_id, emoji):
@@ -202,10 +215,32 @@ def post_log_slice(start):
 
 def handle_chat(text, msg_id=None):
     low = text.lower()
+    if "kill switch" in low:
+        react(msg_id, "\U0001f440")
+        before = subprocess.run(["pgrep","-af","bilbo_agent.py"], capture_output=True, text=True).stdout.strip()
+        subprocess.run(["pkill","-f","bilbo_agent.py"], capture_output=True)
+        hlog(f"kill switch killed: {before or 'nothing running'}")
+        try:
+            req(cfg["result_webhook"], data=json.dumps({"content": f"Kill switch: {before or 'nothing running'}"}).encode(), method="POST", headers={"Content-Type": "application/json"})
+        except Exception as e:
+            hlog(f"kill switch report failed: {e}")
+        react(msg_id, "\u2705")
+        if "nuke" in low:
+            hlog("kill switch nuke: harness exiting"); subprocess.run(["tmux","kill-server"], capture_output=True)
+            raise SystemExit(0)
+        return
+    if any(scene in low for scene in SCENES):
+        react(msg_id, "\U0001f440")
+        log_start = HLOG.stat().st_size if HLOG.exists() else 0
+        out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")], input=text, capture_output=True, text=True, timeout=300)
+        hlog(f"scene {text[:60]!r} -> {out.stdout.strip()!r}")
+        react(msg_id, "\u2705" if out.stdout.strip() == "done" else "\u274c")
+        post_log_slice(log_start)
+        return
     if any(w in low for w in HOME_WORDS):
         react(msg_id, "👀")
         log_start = HLOG.stat().st_size if HLOG.exists() else 0
-        out = subprocess.run(["python3", str(BASE / "bridge/bilbo_agent.py")],
+        out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")],
                              input=text, capture_output=True, text=True, timeout=300)
         hlog(f"chat home command: {text[:60]!r} -> {out.stdout.strip()!r}")
         react(msg_id, "✅" if out.stdout.strip() == "done" else "❌")
@@ -217,10 +252,10 @@ def handle_chat(text, msg_id=None):
     model = cfg.get("BILBO_CHAT_MODEL", "llama3.1:8b")
     base = BASE
     prefix = ""
-    for name, cap in [("soul.md", 2000), ("memory.md", 3000)]:
+    for name, cap in [("identity/soul.md", 2000), ("identity/memory.md", 3000)]:
         f = base / name
         if f.exists(): prefix += f.read_text()[:cap] + "\n"
-    j = base / "journal.md"
+    j = base / "identity/journal.md"
     if j.exists(): prefix += "Your journal:\n" + j.read_text()[-1000:] + "\n---\n"
     hist = []
     if CHAT_HISTORY.exists():
@@ -244,7 +279,7 @@ def handle_chat(text, msg_id=None):
         journal = journal.strip()[:1000]
         if journal:
             import datetime
-            with open(base / "journal.md", "a") as f:
+            with open(base / "identity/journal.md", "a") as f:
                 f.write(f"\n## {datetime.datetime.now().isoformat(timespec='seconds')} chat\n{journal}\n")
     result = result.strip()[:1900]
     hist += [{"role": "Aragorn", "content": text}, {"role": "Elrond", "content": result}]
@@ -262,7 +297,8 @@ if __name__ == "__main__":
         hlog("elrond model pinned resident", flush=True)
     except Exception as e:
         hlog(f"preload failed: {e}")
-    while True:
+    skip_unread()
+while True:
         try:
             poll()
         except Exception as e:

@@ -27,5 +27,5 @@ for q in ["light", "switch", "tv", "media", "climate", "thermostat", "fan", "loc
     except Exception as ex:
         print(q, "error", ex)
 lines = [f"{eid} ({name})" if name else eid for eid, name in sorted(found.items())]
-(BASE / "entities.txt").write_text("\n".join(lines) + "\n")
+(BASE / "state/entities.txt").write_text("\n".join(lines) + "\n")
 print("\n".join(lines)); print(f"{len(lines)} entities written")

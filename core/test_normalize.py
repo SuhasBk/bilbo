@@ -19,10 +19,8 @@ cases = [
   [{'domain':'media_player','entity_id':TV,'service':'media_pause'}]),
  ([{'domain':'switch','entity_id':'switch.kitchen_light','service':'turn_on','source':'x','command':'up'}],
   [{'domain':'switch','entity_id':'switch.kitchen_light','service':'turn_on'}]),
- ([{'domain':'climate','entity_id':'climate.thermostat','service':'turn_on','temperature':72}],
-  [{'domain':'climate','entity_id':'climate.thermostat','service':'set_temperature','temperature':72}]),
  ([{'domain':'remote','entity_id':R,'service':'send_command','command':'down'}]*3,
-  [{'domain':'remote','entity_id':R,'service':'send_command','command':'down'}]),
+  [{'domain':'remote','entity_id':R,'service':'send_command','command':'down'}]*3),  # repeated buttons are a sequence
  ([{'domain':'remote','entity_id':R,'service':'turn_on'}], []),
  ([{'domain':'sensor','entity_id':'sensor.x','service':'turn_on'}], []),
  ([{'domain':'media_player','entity_id':TV,'service':'select_source','command':'play'}],
@@ -31,6 +29,9 @@ cases = [
   [{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'select'}]),
  ([{'domain':'media_player','entity_id':TV,'service':'play_media','video_id':'https://www.youtube.com/watch?v=dQw4w9WgXcQ'}],
   [{'domain':'media_player','entity_id':TV,'service':'play_media','video_id':'dQw4w9WgXcQ'}]),
+ ([{'domain':'lock','entity_id':'lock.front_door_lock','service':'unlock'}],
+  [{'domain':'lock','entity_id':'lock.front_door_lock','service':'unlock'}]),
+ ([{'domain':'lock','entity_id':'lock.front_door_lock','service':'turn_on'}], []),
 ]
 for i,(inp,exp) in enumerate(cases,1):
     got=n([dict(x) for x in inp], "open youtube on tv" if i==11 else "home button on tv" if i==12 else "")

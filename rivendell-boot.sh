@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # rivendell-boot.sh — bring the valley up. Idempotent: safe at boot or by hand.
-[ -f "$HOME/rivendell-boot.log" ] && [ "$(stat -c%s "$HOME/rivendell-boot.log")" -gt 1048576 ] && mv "$HOME/rivendell-boot.log" "$HOME/rivendell-boot.log.1"
 BILBO_HOME="${BILBO_HOME:-$(cd "$(dirname "$0")" && pwd)}"
-exec >> "$HOME/rivendell-boot.log" 2>&1
+[ -f "$BILBO_HOME/logs/rivendell-boot.log" ] && [ "$(stat -c%s "$BILBO_HOME/logs/rivendell-boot.log")" -gt 1048576 ] && mv "$BILBO_HOME/logs/rivendell-boot.log" "$BILBO_HOME/logs/rivendell-boot.log.1"
+exec >> "$BILBO_HOME/logs/rivendell-boot.log" 2>&1
 echo "=== boot script $(date) ==="
 
 
@@ -23,7 +23,8 @@ systemctl is-active --quiet ollama || sudo -n systemctl start ollama || echo "ol
 if tmux has-session -t bilbo-bridge 2>/dev/null; then
   echo "bilbo-bridge already running"
 else
-  tmux new-session -d -s bilbo-bridge "python3 $BILBO_HOME/bridge/listener.py >> $BILBO_HOME/bridge/listener.log 2>&1"
+  tmux new-session -d -s bilbo-bridge "python3 $BILBO_HOME/core/listener.py >> $BILBO_HOME/logs/harness.log 2>&1"
   echo "bilbo-bridge started"
 fi
 echo "=== boot script done ==="
+
