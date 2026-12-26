@@ -14,6 +14,7 @@ import json, os, re, subprocess, sys, threading, time, urllib.request, urllib.er
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(BASE / "core"))
 import keyboard, music
+from hlog import hlog
 from zoneinfo import ZoneInfo
 def now_line():
     return 'Current date/time (America/Chicago): ' + datetime.datetime.now(ZoneInfo('America/Chicago')).strftime('%A %Y-%m-%d %H:%M %Z') + '\n---\n'
@@ -25,11 +26,6 @@ MODELS = {"llama3.1:8b", "qwen2.5-coder:7b", "qwen3.5:9b", "qwen3:4b", "qwen3:4b
 API = "https://discord.com/api/v10"
 
 
-HLOG = (BASE / "logs/harness.log")
-def hlog(msg, **kw):
-    HLOG.parent.mkdir(parents=True, exist_ok=True)
-    line = f"{time.strftime('%F %T')} {msg}"
-    with HLOG.open("a") as f: f.write(line + "\n")
 def load_env():
     env = {}
     p = (BASE / ".env")
@@ -63,14 +59,14 @@ def skip_unread():
         if msgs:
             state["last_id"] = msgs[0]["id"]; save_state(); hlog(f"startup skip unread to {state['last_id']}")
     except Exception as e:
-        hlog(f"skip_unread failed: {e}")
+        hlog(f"skip_unread failed: {e}", cat="ERROR")
 def poll():
     url = f"{API}/channels/{cfg['channel_id']}/messages?after={state['last_id']}&limit=20"
     msgs = req(url, headers={"Authorization": f"Bot {cfg['bot_token']}"})
     for m in sorted(msgs, key=lambda x: int(x["id"])):
         state["last_id"] = m["id"]; save_state()
         content = m.get("content", "")
-        hlog(f"seen {m['id']} author={m.get('author',{}).get('username')} content={content[:60]!r} atts={len(m.get('attachments',[]))}", flush=True)
+        hlog(f"seen {m['id']} author={m.get('author',{}).get('username')} content={content[:60]!r} atts={len(m.get('attachments',[]))}", flush=True, cat="INPUT")
         if content.startswith("GANDALF_"):
             react(m["id"], "\U0001f440")
         if content.startswith("GANDALF_TASK"):
@@ -85,7 +81,7 @@ def poll():
                 handle_music("play", payload, m["id"], "gandalf")
         elif content.startswith("GANDALF_VERIFY_BACKUP"):
             subprocess.run(["python3", str((BASE / "core/watchdog.py")), "--verify-backup"], timeout=300)
-            hlog("backup verify run", flush=True)
+            hlog("backup verify run", flush=True, cat="TASK")
         elif content.startswith("GANDALF_HOME"):
             home_req = content[len("GANDALF_HOME"):].strip()
             if GOOD_MORNING_RE.match(home_req):
@@ -99,8 +95,8 @@ def poll():
                 DONE.mkdir(parents=True, exist_ok=True)
                 pth = DONE / "home.md"; pth.write_text(out.stdout.strip() + "\n")
                 post_result("home", pth, "Bilbo home failed")
-            if out.stderr.strip(): hlog(f"home stderr: {out.stderr.strip()[-500:]}")
-            hlog(f"home via bilbo agent: {home_req!r}", flush=True)
+            if out.stderr.strip(): hlog(f"home stderr: {out.stderr.strip()[-500:]}", cat="ERROR")
+            hlog(f"home via bilbo agent: {home_req!r}", flush=True, cat="INPUT")
         elif content and not m.get("author", {}).get("bot") and not content.startswith(("GANDALF_", "BILBO_")):
             react(m["id"], "\U0001f440")
             handle_chat(content, m["id"])
@@ -132,7 +128,7 @@ def handle(m, content):
         journal = ((BASE / "identity/journal.md"))
         if journal.exists(): prefix += "Your journal, your own past reflections:\n" + journal.read_text()[-3000:] + "\n---\n"
         task_text = prefix + now_line() + task_text + "\n\n---\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of your own private reflection on this exchange, for your journal. Write only what is true; invent nothing.\n"
-    hlog(f"running {task_id} on {model}", flush=True)
+    hlog(f"running {task_id} on {model}", flush=True, cat="TASK")
     try:
         out = subprocess.run(["ollama", "run", "--keepalive", "8760h"] + (["--think=false"] if model.startswith("qwen3") else []) + [model], input=task_text,
                              capture_output=True, text=True, timeout=1800)
@@ -151,7 +147,7 @@ def handle(m, content):
     out_path = DONE / f"{task_id}.md"
     out_path.write_text(result)
     post_result(task_id, out_path, f"{len(result)} bytes, model {model}")
-    hlog(f"done {task_id}", flush=True)
+    hlog(f"done {task_id}", flush=True, cat="TASK")
 
 HEALTH_CMDS = [
     ["uptime"],
@@ -177,7 +173,7 @@ def handle_health():
     out_path = DONE / "health.md"
     out_path.write_text("\n".join(lines) + "\n")
     post_result("health", out_path, "rivendell health report")
-    hlog("health report sent", flush=True)
+    hlog("health report sent", flush=True, cat="OUTPUT")
 
 def post_result(task_id, path, note):
     boundary = "bilbobridgeboundary"
@@ -204,7 +200,7 @@ def react(msg_id, emoji):
         req(f"{API}/channels/{cfg['channel_id']}/messages/{msg_id}/reactions/{urllib.parse.quote(emoji)}/@me",
             data=b"", headers={"Authorization": f"Bot {cfg['bot_token']}"}, method="PUT")
     except Exception as e:
-        hlog(f"react failed: {e}")
+        hlog(f"react failed: {e}", cat="ERROR")
 
 _local = threading.local()
 
@@ -256,12 +252,12 @@ def handle_music(action, payload, msg_id=None, source=""):
     react(msg_id, "\U0001f440")
     log_start = HLOG.stat().st_size if HLOG.exists() else 0
     result = music.stop_mpv() if action == "stop" else music.play(payload, source=source)
-    hlog(f"music {action} via {source}: {payload[:80]!r} -> {result.get('message', '')[:160]!r}")
+    hlog(f"music {action} via {source}: {payload[:80]!r} -> {result.get('message', '')[:160]!r}", cat="MUSIC")
     react(msg_id, "\u2705" if result.get("ok") else "\u274c")
     try:
         report_text(f"Bilbo music: {result.get('message', '')}")
     except Exception as e:
-        hlog(f"music report failed: {e}")
+        hlog(f"music report failed: {e}", cat="ERROR")
     post_log_slice(log_start)
     return result
 
@@ -269,7 +265,7 @@ def run_scene(text, msg_id=None):
     react(msg_id, "\U0001f440")
     log_start = HLOG.stat().st_size if HLOG.exists() else 0
     out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")], input=text, capture_output=True, text=True, timeout=300)
-    hlog(f"scene {text[:60]!r} -> {out.stdout.strip()!r}")
+    hlog(f"scene {text[:60]!r} -> {out.stdout.strip()!r}", cat="OUTPUT")
     react(msg_id, "\u2705" if out.stdout.strip() == "done" else "\u274c")
     post_log_slice(log_start)
     return out.stdout.strip() == "done"
@@ -296,11 +292,11 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
         stopped = music.stop_mpv()
         if stopped.get("stopped"):
             before = (before + f" mpv pid={stopped['pid']} ({stopped['message']})").strip()
-        hlog(f"kill switch killed: {before or 'nothing running'}")
+        hlog(f"kill switch killed: {before or 'nothing running'}", cat="SYSTEM")
         try:
             report_text(f"Kill switch: {before or 'nothing running'}")
         except Exception as e:
-            hlog(f"kill switch report failed: {e}")
+            hlog(f"kill switch report failed: {e}", cat="ERROR")
         react(msg_id, "\u2705")
         if "nuke" in low:
             hlog("kill switch nuke: harness exiting"); subprocess.run(["tmux","kill-server"], capture_output=True)
@@ -317,7 +313,7 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
         log_start = HLOG.stat().st_size if HLOG.exists() else 0
         out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")],
                              input=text, capture_output=True, text=True, timeout=300)
-        hlog(f"chat home command: {text[:60]!r} -> {out.stdout.strip()!r}")
+        hlog(f"chat home command: {text[:60]!r} -> {out.stdout.strip()!r}", cat="OUTPUT")
         react(msg_id, "✅" if out.stdout.strip() == "done" else "❌")
         post_log_slice(log_start)
         if out.stdout.strip() != "done":
@@ -337,7 +333,7 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
         except Exception: hist = []
     convo = "\n".join(f"{h['role']}: {h['content']}" for h in hist)
     prompt = prefix + now_line() + (f"Recent conversation with Aragorn:\n{convo}\n---\n" if convo else "") + f"Aragorn says: {text}\nReply as Bilbo, directly to Aragorn.\n\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of private reflection.\n"
-    hlog(f"chat from aragorn: {text[:60]!r}")
+    hlog(f"chat from aragorn: {text[:60]!r}", cat="INPUT")
     try:
         body = {"model": model, "stream": False, "think": False,
                 "messages": [{"role": "user", "content": prompt}],
@@ -359,18 +355,18 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
     hist += [{"role": "Aragorn", "content": text}, {"role": "Bilbo", "content": result}]
     CHAT_HISTORY.write_text(json.dumps(hist[-24:]))
     report_text(result)
-    hlog("chat reply posted")
+    hlog("chat reply posted", cat="OUTPUT")
 
 def keyboard_loop():
     """Text typed at the station, in this tmux pane: same router as
     Discord, no internet. Physical keyboard = Suhas direct."""
     _local.keyboard = True
     def handle(text):
-        hlog(f"keyboard command: {text[:60]!r}")
+        hlog(f"keyboard command: {text[:60]!r}", cat="INPUT")
         try:
             handle_chat(text, None, source="keyboard")
         except Exception as e:
-            hlog(f"keyboard command failed: {e}")
+            hlog(f"keyboard command failed: {e}", cat="ERROR")
             tty_print(f"Bilbo: command failed: {e}")
     tty_print("Bilbo keyboard input ready. Type a command, e.g. play trance on rivendell")
     keyboard.read_commands(sys.stdin, handle,
@@ -383,7 +379,7 @@ if __name__ == "__main__":
                        input="ping", capture_output=True, text=True, timeout=300)
         hlog("bilbo model pinned resident", flush=True)
     except Exception as e:
-        hlog(f"preload failed: {e}")
+        hlog(f"preload failed: {e}", cat="ERROR")
     skip_unread()
     if os.environ.get("BILBO_KEYBOARD") == "1" and sys.stdin.isatty():
         threading.Thread(target=keyboard_loop, daemon=True).start()
@@ -394,6 +390,6 @@ if __name__ == "__main__":
         try:
             poll()
         except Exception as e:
-            hlog(f"poll error: {e}")
+            hlog(f"poll error: {e}", cat="ERROR")
         time.sleep(5)
 

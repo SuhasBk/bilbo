@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Bilbo home agent: structured intent -> HA MCP. Fire-and-forget."""
 import json, os, pathlib, sys, time, urllib.request
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from hlog import hlog
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
 
 env = {}
@@ -10,12 +12,6 @@ for line in (_env_file.read_text().splitlines() if _env_file.exists() else []):
         k, v = line.split("=", 1); env[k.strip()] = v.strip()
 MODEL = env.get("BILBO_MODEL", "qwen3.5:9b")
 HA_MCP_URL = env.get("HA_MCP_URL", "")
-log = BASE / "logs" / "harness.log"
-
-def hlog(msg):
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a") as f:
-        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
 
 def entities():
     out = []
@@ -52,6 +48,7 @@ def mcp_call(name, arguments):
 
 def resolve_source(entity_id, name):
     try:
+        hlog(f"ha_get_state {entity_id} source_list (resolve {name!r})", cat="MCP-DISCOVER")
         r = mcp_call("ha_call_read_tool", {"name": "ha_get_state", "arguments": {"entity_id": entity_id, "attribute_keys": ["source_list"]}})
         text = r["result"]["content"][0]["text"]
         sources = json.loads(text)["data"]["attributes"].get("source_list", [])
@@ -63,7 +60,7 @@ def resolve_source(entity_id, name):
             if src.lower().startswith(low):
                 return src
     except Exception as e:
-        hlog(f"resolve_source failed: {e}")
+        hlog(f"resolve_source failed: {e}", cat="ERROR")
     return name
 
 
@@ -142,7 +139,7 @@ def main():
               f"- If the user mentions remote or button: domain remote, entity TV Remote, service send_command, command = button name. Button mapping: up=up, down=down, left=left, right=right, ok=select, back=back, home=home, volume up=volume_up, volume down=volume_down, mute=volume_mute. The ok button is always command select, never home. The home button is only when the user says home.\n"
               f"- If the user mentions tv: domain media_player, entity TV. Opening or switching to an app = select_source with source = app name, never media_play. Play/pause/stop always = media_player media_play/media_pause/media_stop, even if the user says remote. Pause is always media_pause, never media_play, never a remote command. Exactly one action for playback requests. Power = turn_on/turn_off. If the user gives a YouTube link or video id to play on tv: domain media_player, entity TV, service play_media, video_id = the 11-character video id from the link, exactly one action.")
     t0 = time.time()
-    hlog(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} request={request!r} model={MODEL}")
+    hlog(f"request={request!r} model={MODEL}", cat="INPUT")
     body = {"model": MODEL, "stream": False, "format": schema, "think": False,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": request}],
             "options": {"num_ctx": 2048, "num_predict": 1024, "temperature": 0.1}}
@@ -150,15 +147,15 @@ def main():
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=180) as r:
         content = json.loads(r.read())["message"]["content"]
-    hlog(f"raw {content}")
+    hlog(f"raw {content}", cat="THINK")
     actions = normalize(json.loads(content), request)
-    hlog(f"intent {time.time()-t0:.1f}s {actions}")
+    hlog(f"intent {time.time()-t0:.1f}s {actions}", cat="THINK")
     ok = True
     prev = None
     for a in actions:
         delay = transition_delay(prev, a)
         if delay:
-            hlog(f"waiting {delay}s before {a['service']} (after {prev['service']})")
+            hlog(f"waiting {delay}s before {a['service']} (after {prev['service']})", cat="DELAY")
             time.sleep(delay)
         args = {"domain": a["domain"], "service": a["service"], "entity_id": a["entity_id"]}
         if a["service"] == "send_command" and a.get("command"):
@@ -168,13 +165,14 @@ def main():
         if a["service"] == "play_media" and a.get("video_id"):
             args["data"] = {"media_content_id": "837", "media_content_type": "app", "extra": {"content_id": a["video_id"], "content_type": "live", "media_type": "live"}}
         t1 = time.time()
+        hlog(f"ha_call_service {args}", cat="MCP-CALL")
         result = mcp_call("ha_call_write_tool", {"name": "ha_call_service", "arguments": args})
-        hlog(f"call {time.time()-t1:.1f}s {args} -> {json.dumps(result)}")
+        hlog(f"{time.time()-t1:.1f}s {json.dumps(result)}", cat="HA-RESULT")
         if '"success":false' in json.dumps(result) or '"success": false' in json.dumps(result):
             ok = False
         settle = post_action_delay(a)
         if settle:
-            hlog(f"waiting {settle}s after {a.get('command')} press")
+            hlog(f"waiting {settle}s after {a.get('command')} press", cat="DELAY")
             time.sleep(settle)
         prev = a
     print("done" if ok and actions else f"failed: {actions}")
@@ -184,5 +182,5 @@ if __name__ == "__main__":
         main()
     except Exception:
         import traceback
-        hlog("ERROR " + traceback.format_exc()[-800:])
+        hlog(traceback.format_exc()[-800:], cat="ERROR")
         print("failed: agent error, see harness log")

@@ -18,6 +18,7 @@ core/              all code, and only code
   bilbo_agent.py   home-command intents, normalize(), HA MCP calls
   bilbo_mcp.py     tools Bilbo calls (HA stays a separate MCP)
   music.py         adhoc music: search, pick, mpv play/stop
+  hlog.py          colored categorized harness log (shared by listener + agent)
   watchdog.py      health checks, backup verification
   discover_entities.py  helper to find HA entity IDs
   speaker_ping.sh  speaker keep-alive ping (cron on Rivendell)
