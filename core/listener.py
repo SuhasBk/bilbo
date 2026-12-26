@@ -70,7 +70,7 @@ def poll():
     for m in sorted(msgs, key=lambda x: int(x["id"])):
         state["last_id"] = m["id"]; save_state()
         content = m.get("content", "")
-        hlog(f"seen {m['id']} author={m.get('author',{}).get('username')} author_id={m.get('author',{}).get('id')} content={content[:60]!r} atts={len(m.get('attachments',[]))}", flush=True)
+        hlog(f"seen {m['id']} author={m.get('author',{}).get('username')} content={content[:60]!r} atts={len(m.get('attachments',[]))}", flush=True)
         if content.startswith("GANDALF_"):
             react(m["id"], "\U0001f440")
         if content.startswith("GANDALF_TASK"):
@@ -100,7 +100,7 @@ def poll():
             hlog(f"home via bilbo agent: {home_req!r}", flush=True)
         elif content and not m.get("author", {}).get("bot") and not content.startswith(("GANDALF_", "BILBO_")):
             react(m["id"], "\U0001f440")
-            handle_chat(content, m["id"], m.get("author", {}).get("id"))
+            handle_chat(content, m["id"])
 
 def handle(m, content):
     parts = content.split()
@@ -236,15 +236,10 @@ def handle_music(action, payload, msg_id=None, source=""):
     post_log_slice(log_start)
     return result
 
-def handle_chat(text, msg_id=None, author_id=None):
+def handle_chat(text, msg_id=None):
     low = text.lower()
     query = music.parse_play_command(text)
     if query or music.is_stop_command(text):
-        allowed_id = cfg.get("SUHAS_DISCORD_ID", "").strip()
-        if allowed_id and author_id is not None and str(author_id) != allowed_id:
-            hlog(f"music trigger ignored from author_id={author_id}")
-            react(msg_id, "\u274c")
-            return
         if query:
             handle_music("play", query, msg_id, "suhas-direct")
         else:
