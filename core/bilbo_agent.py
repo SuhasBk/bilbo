@@ -104,6 +104,19 @@ def normalize(actions, request=""):
             seen.add(k); deduped.append(a)
     return deduped
 
+def transition_delay(prev, cur):
+    """Seconds the harness waits before cur, given the previous action.
+    Timing is contract, not gist: the model never sees or decides delays."""
+    if not prev:
+        return 0
+    if cur["service"] == "select_source" and prev["service"] == "turn_on":
+        return 8  # Roku wake before app-open
+    if cur["service"] == "send_command" and prev["service"] == "select_source":
+        return 10  # app load before remote buttons
+    if prev["service"] == "send_command" and prev.get("command") == "down":
+        return 2  # let the UI settle after a down press
+    return 0
+
 def main():
     request = sys.stdin.read().strip()
     ents = entities()
@@ -138,12 +151,10 @@ def main():
     ok = True
     prev = None
     for a in actions:
-        if a["service"] == "select_source" and prev and prev["service"] == "turn_on":
-            hlog("waiting 8s for tv wake before select_source")
-            time.sleep(8)
-        if a["service"] == "send_command" and prev and prev["service"] == "select_source":
-            hlog("waiting 10s for app load before remote buttons")
-            time.sleep(10)
+        delay = transition_delay(prev, a)
+        if delay:
+            hlog(f"waiting {delay}s before {a['service']} (after {prev['service']})")
+            time.sleep(delay)
         args = {"domain": a["domain"], "service": a["service"], "entity_id": a["entity_id"]}
         if a["service"] == "send_command" and a.get("command"):
             args["data"] = {"command": a["command"]}

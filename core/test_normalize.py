@@ -38,3 +38,13 @@ for i,(inp,exp) in enumerate(cases,1):
     assert got==exp, f'case {i}: {got} != {exp}'
     print(f'case {i} ok')
 print(f'ALL {len(cases)} TESTS PASS')
+
+# --- transition_delay: harness-owned timing ---
+from bilbo_agent import transition_delay
+assert transition_delay(None, {"service": "turn_on"}) == 0
+assert transition_delay({"service": "turn_on"}, {"service": "select_source"}) == 8
+assert transition_delay({"service": "select_source"}, {"service": "send_command", "command": "down"}) == 10
+assert transition_delay({"service": "send_command", "command": "down"}, {"service": "send_command", "command": "select"}) == 2
+assert transition_delay({"service": "send_command", "command": "select"}, {"service": "send_command", "command": "select"}) == 0
+assert transition_delay({"service": "turn_on"}, {"service": "turn_off"}) == 0
+print("transition_delay tests passed")
