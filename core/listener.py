@@ -372,14 +372,39 @@ def keyboard_loop():
     keyboard.read_commands(sys.stdin, handle,
                            prompt=lambda: tty_write(keyboard.PROMPT))
 
+def model_resident(ps_output, model):
+    """True if `ollama ps` output lists model as resident."""
+    for line in ps_output.splitlines()[1:]:  # skip header
+        parts = line.split()
+        if parts and parts[0] == model:
+            return True
+    return False
+
+def pin_model():
+    """Keep the home model resident, without blocking polling.
+    Already resident (routine restart): skip instantly. Cold (reboot or
+    model switch): warm in background while the listener polls."""
+    model = cfg.get("BILBO_MODEL", "llama3.1:8b")
+    try:
+        ps = subprocess.run(["ollama", "ps"], capture_output=True, text=True, timeout=30)
+        if model_resident(ps.stdout, model):
+            hlog(f"model {model} already resident, pin skipped", flush=True)
+            return
+    except Exception as e:
+        hlog(f"ollama ps failed, pinning anyway: {e}", cat="ERROR")
+    def warm():
+        try:
+            subprocess.run(["ollama", "run", "--keepalive", "8760h", model],
+                           input="ping", capture_output=True, text=True, timeout=300)
+            hlog(f"bilbo model {model} pinned resident", flush=True)
+        except Exception as e:
+            hlog(f"preload failed: {e}", cat="ERROR")
+    threading.Thread(target=warm, daemon=True).start()
+    hlog(f"model {model} warming in background", flush=True)
+
 if __name__ == "__main__":
     hlog("bilbo listener up", flush=True)
-    try:
-        subprocess.run(["ollama", "run", "--keepalive", "8760h", cfg.get("BILBO_MODEL", "llama3.1:8b")],
-                       input="ping", capture_output=True, text=True, timeout=300)
-        hlog("bilbo model pinned resident", flush=True)
-    except Exception as e:
-        hlog(f"preload failed: {e}", cat="ERROR")
+    pin_model()
     skip_unread()
     if os.environ.get("BILBO_KEYBOARD") == "1" and sys.stdin.isatty():
         threading.Thread(target=keyboard_loop, daemon=True).start()

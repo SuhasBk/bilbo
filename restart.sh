@@ -13,7 +13,7 @@ case "${1:-}" in
 esac
 git pull
 python3 core/test_normalize.py
-python3 core/test_music.py && python3 core/test_keyboard.py && python3 core/test_hlog.py
+python3 core/test_music.py && python3 core/test_keyboard.py && python3 core/test_hlog.py && python3 core/test_listener.py
 tmux kill-session -t bilbo-bridge 2>/dev/null || true
 tmux new-session -d -s bilbo-bridge "cd $PWD && BILBO_KEYBOARD=$KEYBOARD python3 core/listener.py >> logs/harness.log 2>&1"
 sleep 2

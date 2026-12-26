@@ -1,0 +1,25 @@
+"""Tests for listener helpers that must not need Rivendell state."""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# extract model_resident without importing listener (it needs state/.env)
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "listener.py")).read()
+start = src.index("def model_resident")
+end = src.index("\ndef pin_model", start)
+ns = {}
+exec(src[start:end], ns)
+model_resident = ns["model_resident"]
+
+ps = """NAME                              ID              SIZE      PROCESSOR    UNTIL
+qwen3:4b-instruct-2507-q4_K_M     abc123          2.5 GB    100% CPU     Forever
+llama3.1:8b                       def456          4.7 GB    100% CPU     Forever
+"""
+assert model_resident(ps, "qwen3:4b-instruct-2507-q4_K_M")
+assert model_resident(ps, "llama3.1:8b")
+assert not model_resident(ps, "qwen3:4b")  # prefix is not resident
+assert not model_resident("NAME ID SIZE PROCESSOR UNTIL\n", "llama3.1:8b")
+assert not model_resident("", "llama3.1:8b")
+# pin must be background + skip-aware, never synchronous before polling
+assert "threading.Thread(target=warm, daemon=True).start()" in src
+assert "already resident, pin skipped" in src
+print("listener pin cases ok")
+print("ALL LISTENER TESTS PASS")
