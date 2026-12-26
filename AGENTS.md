@@ -98,6 +98,11 @@ Rules that follow from the structure:
   reports what it killed; Home Assistant, Ollama, the listener, and the
   speaker ping stay up. `kill switch nuke` also brings the harness down
   and needs Suhas's confirmation first when Gandalf sends it.
+- **Palantir approval gate (Suhas, Dec 25, 2026): no message from
+  Gandalf lands on the Palantir without Suhas's explicit approval of
+  that exact message first — every command goes through him, like
+  Rivendell SSH. One yes, one message; a yes for one message approves
+  nothing else. Gandalf shows the exact text, waits, then sends.**
 - Feedback is part of the contract: pickup/completion reactions and the
   harness log slice for scenes, home, and music commands. A command that
   fails says so in the Palantir; silence is a bug.
