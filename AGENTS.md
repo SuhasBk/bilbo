@@ -83,7 +83,7 @@ Rules that follow from the structure:
   keyboard in the listener's tmux pane (local, no internet; typed
   commands route through the same `handle_chat`, feedback prints in
   the pane). Physical keyboard is Suhas-direct trust. Keyboard is
-  opt-in per restart: `./restart.sh --keyboard` (interactive) vs
+  opt-in per restart: `./restart.sh -i` (interactive) vs
   plain `./restart.sh` (Discord only, the default).
 - Scenes are exact: `good morning` (adhoc, never scheduled; Suhas direct
   or Gandalf via Discord on Suhas's word: Bilbo plays "good vibes" in

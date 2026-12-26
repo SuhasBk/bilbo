@@ -389,7 +389,7 @@ if __name__ == "__main__":
         threading.Thread(target=keyboard_loop, daemon=True).start()
         hlog("keyboard input thread up (interactive mode)", flush=True)
     else:
-        hlog("discord-only mode (keyboard off; restart.sh --keyboard enables)", flush=True)
+        hlog("discord-only mode (keyboard off; restart.sh -i enables)", flush=True)
     while True:
         try:
             poll()
