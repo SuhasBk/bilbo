@@ -89,9 +89,10 @@ Rules that follow from the structure:
 - Scenes are exact: `good morning` (adhoc, never scheduled; Suhas direct
   or Gandalf via Discord on Suhas's word: Bilbo plays "good vibes" in
   mpv, then lights), `resume jellyfin`, `i am home` (lights only, never
-  TV), `power down`. No scene ever locks
-  or unlocks the front door. Lock/unlock is Suhas-to-Bilbo direct only;
-  Gandalf is blocked from relaying it, even if asked.
+  TV), `power down`. Bilbo has NO door lock capability at all
+  (removed Dec 27, 2026 at Suhas's word: too much power) — normalize()
+  drops lock actions in code, the schema cannot express them, and no
+  sender, Suhas included, can lock or unlock through Bilbo.
 - Music is adhoc, plus the good-morning expansion above; no other scene plays music. Explicit triggers only:
   Suhas types `play <query> on rivendell` or `stop music` in the Palantir,
   or tells Gandalf `play <query> on rivendell` and Gandalf passes one

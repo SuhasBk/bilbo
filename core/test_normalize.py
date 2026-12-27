@@ -29,8 +29,9 @@ cases = [
   [{'domain':'remote','entity_id':'remote.terminal_vision','service':'send_command','command':'select'}]),
  ([{'domain':'media_player','entity_id':TV,'service':'play_media','video_id':'https://www.youtube.com/watch?v=dQw4w9WgXcQ'}],
   [{'domain':'media_player','entity_id':TV,'service':'play_media','video_id':'dQw4w9WgXcQ'}]),
- ([{'domain':'lock','entity_id':'lock.front_door_lock','service':'unlock'}],
-  [{'domain':'lock','entity_id':'lock.front_door_lock','service':'unlock'}]),
+ # lock capability removed Dec 27, 2026: lock actions always dropped
+ ([{'domain':'lock','entity_id':'lock.front_door_lock','service':'unlock'}], []),
+ ([{'domain':'lock','entity_id':'lock.front_door_lock','service':'lock'}], []),
  ([{'domain':'lock','entity_id':'lock.front_door_lock','service':'turn_on'}], []),
 ]
 for i,(inp,exp) in enumerate(cases,1):

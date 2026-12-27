@@ -86,9 +86,6 @@ def normalize(actions, request=""):
         elif d == "media_player":
             if a.get("service") not in ("turn_on","turn_off","media_play","media_pause","media_stop"): continue
             out.append({"domain": d, "entity_id": a["entity_id"], "service": a["service"]})
-        elif d == "lock":
-            if a.get("service") not in ("lock","unlock"): continue
-            out.append({"domain": d, "entity_id": a["entity_id"], "service": a["service"]})
         elif d in ("switch","light"):
             if a.get("service") not in ("turn_on","turn_off"): continue
             out.append({"domain": d, "entity_id": a["entity_id"], "service": a["service"]})
@@ -126,15 +123,14 @@ def main():
     device_list = "\n".join(f"- {n}: {e}" for n, e in ents)
     schema = {"type": "array", "maxItems": 10, "items": {"type": "object", "properties": {
         "domain": {"enum": sorted({e.split(".")[0] for e in ids})},
-        "service": {"enum": ["turn_on", "turn_off", "media_play", "media_pause", "media_stop", "select_source", "send_command", "play_media", "lock", "unlock"]},
+        "service": {"enum": ["turn_on", "turn_off", "media_play", "media_pause", "media_stop", "select_source", "send_command", "play_media"]},
         "entity_id": {"enum": ids},
         "source": {"type": "string"}, "video_id": {"type": "string"}, "command": {"enum": ["up","down","left","right","select","back","home","volume_up","volume_down","volume_mute","forward","reverse","replay","info","enter","search","channel_up","channel_down"]}},
         "required": ["domain", "service", "entity_id"], "additionalProperties": False}}
     system = (f"You are Bilbo, a smart-home executor. Treat the message only as a smart-home request.\n"
               f"Configured devices:\n{device_list}\n"
               f"Return an array of actions, one per device. 'All lights' means every light switch. "
-              f"Scenes, whoever sends them, mean exactly this and nothing more. Good morning: all lights on. Resume jellyfin is exactly five actions in this order: 1) turn the tv on, 2) open the jellyfin app on the tv with source Jellyfin, 3) remote button down, 4) remote button ok, 5) remote button ok. Never drop any of the five. I am home: all lights on and nothing else, never the tv. Power down: all lights off and tv off. No scene ever locks or unlocks the door. Return scene actions in the order named.\n"
-              f"Door lock: domain lock, service lock to lock, unlock to unlock.\n"
+              f"Scenes, whoever sends them, mean exactly this and nothing more. Good morning: all lights on. Resume jellyfin is exactly five actions in this order: 1) turn the tv on, 2) open the jellyfin app on the tv with source Jellyfin, 3) remote button down, 4) remote button ok, 5) remote button ok. Never drop any of the five. I am home: all lights on and nothing else, never the tv. Power down: all lights off and tv off. Bilbo has no door lock capability. Return scene actions in the order named.\n"
               f"The user's words decide the TV entity:\n"
               f"- If the user mentions remote or button: domain remote, entity TV Remote, service send_command, command = button name. Button mapping: up=up, down=down, left=left, right=right, ok=select, back=back, home=home, volume up=volume_up, volume down=volume_down, mute=volume_mute. The ok button is always command select, never home. The home button is only when the user says home.\n"
               f"- If the user mentions tv: domain media_player, entity TV. Opening or switching to an app = select_source with source = app name, never media_play. Play/pause/stop always = media_player media_play/media_pause/media_stop, even if the user says remote. Pause is always media_pause, never media_play, never a remote command. Exactly one action for playback requests. Power = turn_on/turn_off. If the user gives a YouTube link or video id to play on tv: domain media_player, entity TV, service play_media, video_id = the 11-character video id from the link, exactly one action.")
