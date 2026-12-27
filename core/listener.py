@@ -84,8 +84,9 @@ def poll():
             hlog("backup verify run", flush=True, cat="TASK")
         elif content.startswith("GANDALF_HOME"):
             home_req = content[len("GANDALF_HOME"):].strip()
-            if GOOD_MORNING_RE.match(home_req):
-                handle_good_morning(m["id"], "gandalf")
+            mood = parse_good_morning(home_req)
+            if mood:
+                handle_good_morning(m["id"], "gandalf", mood)
                 continue
             if "kill switch" in home_req.lower():
                 handle_chat(home_req, m["id"]); continue
@@ -190,7 +191,17 @@ def post_result(task_id, path, note):
 
 CHAT_HISTORY = (BASE / "state/chat-history.json")
 SCENES = ("resume jellyfin", "i am home", "power down")
-GOOD_MORNING_RE = re.compile(r"^good morning[.!]?$", re.I)
+GOOD_MORNING_RE = re.compile(r"^good morning(?:[.!]|\s+(.+?)[.!]?)?$", re.I)
+
+def parse_good_morning(text):
+    """Mood query for a good-morning scene, or None if not one.
+    'good morning' -> 'good vibes' (default); 'good morning trance' ->
+    'trance'. Gandalf picks the mood from history; Suhas's explicit
+    mood, when given, is what arrives here."""
+    m = GOOD_MORNING_RE.match(text.strip())
+    if not m:
+        return None
+    return (m.group(1) or "good vibes").strip()
 HOME_WORDS = ("light", "lights", "thermostat", "temperature", "tv", "turn on", "turn off", "button", "remote")
 
 def react(msg_id, emoji):
@@ -270,10 +281,11 @@ def run_scene(text, msg_id=None):
     post_log_slice(log_start)
     return out.stdout.strip() == "done"
 
-def handle_good_morning(msg_id=None, source=""):
-    # Adhoc only, no schedule. Suhas direct, or Gandalf via Discord on
-    # Suhas's word: Bilbo plays good vibes in mpv first, then lights.
-    handle_music("play", "good vibes", msg_id, f"good-morning/{source}")
+def handle_good_morning(msg_id=None, source="", mood="good vibes"):
+    # Adhoc only, no schedule. Starts from Suhas saying good morning;
+    # Gandalf sets the mood from history (never asks), Bilbo searches
+    # and plays it in mpv first, then lights.
+    handle_music("play", mood, msg_id, f"good-morning/{source}")
     run_scene("good morning", msg_id)
 
 def handle_chat(text, msg_id=None, source="suhas-direct"):
@@ -302,8 +314,9 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
             hlog("kill switch nuke: harness exiting"); subprocess.run(["tmux","kill-server"], capture_output=True)
             raise SystemExit(0)
         return
-    if GOOD_MORNING_RE.match(text.strip()):
-        handle_good_morning(msg_id, source)
+    mood = parse_good_morning(text)
+    if mood:
+        handle_good_morning(msg_id, source, mood)
         return
     if any(scene in low for scene in SCENES):
         run_scene(text, msg_id)

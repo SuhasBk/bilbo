@@ -86,9 +86,11 @@ Rules that follow from the structure:
   the pane). Physical keyboard is Suhas-direct trust. Keyboard is
   opt-in per restart: `./restart.sh -i` (interactive) vs
   plain `./restart.sh` (Discord only, the default).
-- Scenes are exact: `good morning` (adhoc, never scheduled; Suhas direct
-  or Gandalf via Discord on Suhas's word: Bilbo plays "good vibes" in
-  mpv, then lights), `resume jellyfin`, `i am home` (lights only, never
+- Scenes are exact: `good morning` (adhoc, never scheduled; starts from Suhas saying
+  good morning to Gandalf, who picks the mood from history without
+  asking and sends `GANDALF_HOME good morning <mood>`; Bilbo searches
+  and plays the mood in mpv, then lights; bare `good morning` defaults
+  to "good vibes"), `resume jellyfin`, `i am home` (lights only, never
   TV), `power down`. Bilbo has NO door lock capability at all
   (removed Dec 27, 2026 at Suhas's word: too much power) — normalize()
   drops lock actions in code, the schema cannot express them, and no

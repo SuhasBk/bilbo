@@ -30,3 +30,18 @@ agent_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "bilbo
 assert '"keep_alive": -1' in agent_src, "bilbo_agent API body must pin keep_alive"
 assert '"keep_alive": -1' in src, "listener chat API body must pin keep_alive"
 print("keep_alive regression ok")
+
+# good-morning mood parsing (Dec 27, 2026)
+start = src.index("def parse_good_morning")
+end = src.index("\ndef ", start + 10)
+ns2 = {"re": __import__("re")}
+exec(src[src.index("GOOD_MORNING_RE"):end], ns2)
+pgm = ns2["parse_good_morning"]
+assert pgm("good morning") == "good vibes"
+assert pgm("good morning!") == "good vibes"
+assert pgm("good morning trance") == "trance"
+assert pgm("Good Morning lofi beats.") == "lofi beats"
+assert pgm("good morning chill psytrance") == "chill psytrance"
+assert pgm("good night") is None
+assert pgm("say good morning to bilbo") is None
+print("good-morning mood cases ok")
