@@ -106,13 +106,12 @@ Rules that follow from the structure:
   reports what it killed; Home Assistant, Ollama, the listener, and the
   speaker ping stay up. `kill switch nuke` also brings the harness down
   and needs Suhas's confirmation first when Gandalf sends it.
-- **Palantir approval gate (Suhas, Dec 25, 2026): no message from
-  Gandalf lands on the Palantir without Suhas's explicit approval of
-  that exact message first — every command goes through him, like
-  Rivendell SSH. One yes, one message; a yes for one message approves
-  nothing else. Gandalf shows the exact text, waits, then sends.
-  Only standing exceptions (Suhas, Dec 25, 2026): the weekly backup
-  verification message and Fellowship job-filter batches.**
+- **Palantir gate retired (Suhas, Dec 27, 2026): "be free with bilbo
+  from now on" — Gandalf messages Bilbo freely, no per-message approval.
+  Security lives in Bilbo's structure, not in controlling the sender:
+  normalize() contract, fixed actions only, no lock capability.
+  Kept: no notes/definitions through the home channel (it executes),
+  kill-switch-nuke confirmation, scene exactness.**
 - Feedback is part of the contract: pickup/completion reactions and the
   harness log slice for scenes, home, and music commands. A command that
   fails says so in the Palantir; silence is a bug.
