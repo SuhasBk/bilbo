@@ -100,10 +100,20 @@ def watchdog():
         post("watchdog", "Rivendell watchdog: all clear, previous breach resolved.\n")
 
 KEEP_BACKUPS = 2
+MIN_BACKUP_BYTES = 1024 * 1024
+
+def rotation_blockers(files, keep=KEEP_BACKUPS):
+    """Archives among the newest `keep` too small to be real backups.
+    A failed download can leave a 0- or 9-byte placeholder; such a file
+    must never push a good older archive out during rotation."""
+    return [f.name for f in files[-keep:] if f.stat().st_size < MIN_BACKUP_BYTES]
 
 def rotate_backups(files, keep=KEEP_BACKUPS):
     """Delete all but the newest `keep` archives. `files` sorted oldest
-    first; the newest is never deleted. Returns deleted names."""
+    first; the newest is never deleted. Returns deleted names. Deletes
+    nothing when a kept archive is implausibly small."""
+    if rotation_blockers(files, keep):
+        return []
     deleted = []
     for f in files[:-keep] if keep else []:
         f.unlink()
@@ -122,9 +132,13 @@ def verify_backup():
         lines.append(f"{f.name} {f.stat().st_size} bytes sha256={h}")
     # Rotate only after every archive present has been hashed, so a
     # corrupt newest upload can never push out a good older copy unseen.
-    deleted = rotate_backups(files)
-    if deleted:
-        lines.append("rotated out (kept newest %d): %s" % (KEEP_BACKUPS, ", ".join(deleted)))
+    blockers = rotation_blockers(files)
+    if blockers:
+        lines.append("rotation skipped: kept archive(s) implausibly small: " + ", ".join(blockers))
+    else:
+        deleted = rotate_backups(files)
+        if deleted:
+            lines.append("rotated out (kept newest %d): %s" % (KEEP_BACKUPS, ", ".join(deleted)))
     post("backup-verify", "Gandalf backups on ESSD:\n" + "\n".join(lines) + "\n")
 
 if __name__ == "__main__":
