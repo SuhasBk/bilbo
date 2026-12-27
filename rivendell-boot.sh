@@ -19,7 +19,17 @@ systemctl is-active --quiet ollama || sudo -n systemctl start ollama || echo "ol
     echo "bilbo model pin FAILED"
   fi ) &
 
-# 4. Bilbo Discord bridge listener (tmux)
+# 4. Home Assistant OS (VirtualBox VM "HAOS") — idempotent.
+# Lost when Jarvis retired Dec 19, 2026; exposed by Dec 27 power cut.
+if VBoxManage list runningvms 2>/dev/null | grep -q '"HAOS"'; then
+  echo "HAOS already running"
+elif VBoxManage startvm "HAOS" --type headless >/dev/null 2>&1; then
+  echo "HAOS started"
+else
+  echo "HAOS start FAILED"
+fi
+
+# 5. Bilbo Discord bridge listener (tmux)
 if tmux has-session -t bilbo-bridge 2>/dev/null; then
   echo "bilbo-bridge already running"
 else
