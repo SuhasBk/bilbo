@@ -59,7 +59,8 @@ current time) is discovered at runtime.
 - **Job-posting filter** — reads postings and rejects only on explicit
   disqualifiers, quoting the exact line. Narrows, never approves.
 - **Backup verifier** — checks the checksum of the weekly encrypted backup
-  when it lands.
+  when it lands, then rotates the folder to the newest two archives
+  (deletions named in his report).
 - **Adhoc music** — `play <query> on rivendell` in Discord (or via
   Gandalf): Bilbo searches public YouTube playlists himself, picks one
   deterministically, reports it, and opens it in a separate mpv window

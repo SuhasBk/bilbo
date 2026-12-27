@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rivendell watchdog: hourly cron. Silent unless a threshold breaches.
 Posts BILBO_RESULT watchdog via Discord webhook only on breach/change.
-Also: --verify-backup checksums newest Gandalf archive and reports.
+Also: --verify-backup checksums Gandalf archives, rotates to newest 2, reports.
 """
 import json, os, pathlib, re, subprocess, sys, time, urllib.request, hashlib
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
@@ -99,6 +99,17 @@ def watchdog():
     elif not problems and prev:
         post("watchdog", "Rivendell watchdog: all clear, previous breach resolved.\n")
 
+KEEP_BACKUPS = 2
+
+def rotate_backups(files, keep=KEEP_BACKUPS):
+    """Delete all but the newest `keep` archives. `files` sorted oldest
+    first; the newest is never deleted. Returns deleted names."""
+    deleted = []
+    for f in files[:-keep] if keep else []:
+        f.unlink()
+        deleted.append(f.name)
+    return deleted
+
 def verify_backup():
     d = (BASE / "backups/gandalf")
     files = sorted(d.glob("gandalf-backup-*.tar.gz.age"))
@@ -109,6 +120,11 @@ def verify_backup():
     for f in files:
         h = hashlib.sha256(f.read_bytes()).hexdigest()
         lines.append(f"{f.name} {f.stat().st_size} bytes sha256={h}")
+    # Rotate only after every archive present has been hashed, so a
+    # corrupt newest upload can never push out a good older copy unseen.
+    deleted = rotate_backups(files)
+    if deleted:
+        lines.append("rotated out (kept newest %d): %s" % (KEEP_BACKUPS, ", ".join(deleted)))
     post("backup-verify", "Gandalf backups on ESSD:\n" + "\n".join(lines) + "\n")
 
 if __name__ == "__main__":
