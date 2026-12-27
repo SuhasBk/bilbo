@@ -11,7 +11,7 @@ AGENTS.md          this file
 README.md          what Bilbo is and how to run him
 .env.example       every config key, names only, never values
 .gitignore         runtime/private paths that never leave Rivendell
-restart.sh         pull, test, restart the listener (run on Rivendell)
+restart.sh         review diff, pull, test, restart listener (Rivendell)
 rivendell-boot.sh  boot-time bring-up
 core/              all code, and only code
   listener.py      single entrypoint: Discord polling and routing
@@ -65,6 +65,9 @@ Rules that follow from the structure:
 - Gandalf commits and pushes from his side; Suhas pulls on Rivendell and
   verifies on his own before anything runs. Gandalf does not SSH into
   Rivendell and does not deploy directly.
+- Git is a road into Rivendell: `restart.sh` shows the incoming diff
+  and requires Suhas's explicit yes before new code runs (Dec 27, 2026).
+  No bypass flag; non-terminal runs refuse new commits.
 - Unit tests run before every push, and `restart.sh` runs them again on
   Rivendell before restarting. Never push untested code; never push a
   change whose tests were skipped or weakened to pass.

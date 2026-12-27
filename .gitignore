@@ -16,3 +16,4 @@ __pycache__/
 state/music.json
 state/music-cache.json
 state/mpv.sock
+state/deployed-sha
