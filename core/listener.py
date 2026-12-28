@@ -216,6 +216,10 @@ def react(msg_id, emoji):
 
 _local = threading.local()
 PRIVACY_MODE = os.environ.get("BILBO_PRIVACY") == "1"
+# The env flag is for the agent subprocess only. In this process privacy
+# is thread-local (keyboard road); if the flag stayed in os.environ,
+# hlog would suppress the Discord road too. Pop it after reading.
+os.environ.pop("BILBO_PRIVACY", None)
 _privacy_hist = []
 
 def privacy():

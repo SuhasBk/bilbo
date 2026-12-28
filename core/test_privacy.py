@@ -35,3 +35,8 @@ assert 'not privacy():' in src  # journal/history write guards
 restart = (pathlib.Path(__file__).parent.parent / "restart.sh").read_text()
 assert "-p) KEYBOARD=1; PRIVACY=1" in restart
 print("ALL PRIVACY TESTS PASS")
+
+# regression Dec 27, 2026: BILBO_PRIVACY env must not suppress Discord road
+listener_src = (pathlib.Path(__file__).parent / "listener.py").read_text()
+assert 'os.environ.pop("BILBO_PRIVACY", None)' in listener_src
+print("discord-road env-leak regression ok")
