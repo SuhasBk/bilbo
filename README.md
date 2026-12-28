@@ -17,7 +17,7 @@ Discord (private channel)          keyboard in the listener tmux pane
    │  GANDALF_TASK / GANDALF_HOME      │  typed commands, same triggers
    ▼                                   ▼
 core/listener.py      polls Discord + reads keyboard, one router
-                      (keyboard opt-in: ./restart.sh -i;
+                      (privacy keyboard: ./restart.sh -p;
                        plain ./restart.sh is Discord only)
    │
    ├── home commands ──► core/bilbo_agent.py

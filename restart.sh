@@ -3,19 +3,18 @@
 # Git is a road into Rivendell: Gandalf writes, Suhas runs. New commits
 # are shown as a diff and need Suhas's explicit yes before anything runs.
 #   ./restart.sh      Discord only (default)
-#   ./restart.sh -i   interactive: keyboard input in the listener tmux
-#                     pane (local, no internet), then attach to it
-#   ./restart.sh -p   privacy: keyboard road logs/stores nothing;
-#                     Discord road keeps polling and logging normally
+#   ./restart.sh -p   privacy keyboard in the listener tmux pane:
+#                     keyboard road logs/stores nothing; Discord road
+#                     keeps polling and logging normally. (-i removed
+#                     Dec 27, 2026: keyboard is privacy-only.)
 set -e
 cd "$(dirname "$0")"
 KEYBOARD=0
 PRIVACY=0
 case "${1:-}" in
   "") ;;
-  -i) KEYBOARD=1 ;;
   -p) KEYBOARD=1; PRIVACY=1 ;;
-  *) echo "usage: $0 [-i|-p]" >&2; exit 2 ;;
+  *) echo "usage: $0 [-p]" >&2; exit 2 ;;
 esac
 git fetch origin
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
@@ -45,9 +44,8 @@ sleep 2
 tmux ls
 tail -2 logs/harness.log
 if [ "$KEYBOARD" = 1 ]; then
-  [ "$PRIVACY" = 1 ] && echo "privacy mode: keyboard road logs/stores nothing"
-  echo "interactive mode: attaching (Ctrl-b d to detach, Bilbo keeps running)"
+  echo "privacy mode: keyboard road logs/stores nothing; attaching (Ctrl-b d to detach)"
   exec tmux attach -t bilbo-bridge
 else
-  echo "discord-only mode (./restart.sh -i for keyboard input)"
+  echo "discord-only mode (./restart.sh -p for privacy keyboard)"
 fi

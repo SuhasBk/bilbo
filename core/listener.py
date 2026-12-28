@@ -402,7 +402,7 @@ def keyboard_loop():
         except Exception as e:
             hlog(f"keyboard command failed: {e}", cat="ERROR")
             tty_print(f"Bilbo: command failed: {e}")
-    tty_print("Bilbo privacy mode (-p): nothing typed here is logged or stored." if PRIVACY_MODE else "Bilbo keyboard input ready. Type a command, e.g. play trance on rivendell")
+    tty_print("Bilbo privacy mode (-p): nothing typed here is logged or stored.")
     keyboard.read_commands(sys.stdin, handle,
                            prompt=lambda: tty_write(keyboard.PROMPT))
 
@@ -442,9 +442,9 @@ if __name__ == "__main__":
     skip_unread()
     if (os.environ.get("BILBO_KEYBOARD") == "1" or PRIVACY_MODE) and sys.stdin.isatty():
         threading.Thread(target=keyboard_loop, daemon=True).start()
-        hlog("keyboard input thread up (privacy mode)" if PRIVACY_MODE else "keyboard input thread up (interactive mode)", flush=True)
+        hlog("keyboard input thread up (privacy mode)", flush=True)
     else:
-        hlog("discord-only mode (keyboard off; restart.sh -i enables)", flush=True)
+        hlog("discord-only mode (keyboard off; restart.sh -p enables privacy keyboard)", flush=True)
     while True:
         try:
             poll()

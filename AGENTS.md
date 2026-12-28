@@ -92,8 +92,9 @@ Rules that follow from the structure:
   keyboard in the listener's tmux pane (local, no internet; typed
   commands route through the same `handle_chat`, feedback prints in
   the pane). Physical keyboard is Suhas-direct trust. Keyboard is
-  opt-in per restart: `./restart.sh -i` (interactive) vs
-  plain `./restart.sh` (Discord only, the default).
+  opt-in per restart: `./restart.sh -p` (privacy keyboard) vs
+  plain `./restart.sh` (Discord only, the default). `-i` removed
+  Dec 27, 2026: the keyboard road is privacy-only.
 - Scenes are exact: `good morning` (adhoc, never scheduled; starts from Suhas saying
   good morning to Gandalf, who picks the mood from history without
   asking and sends `GANDALF_HOME good morning <mood>`; Bilbo searches
