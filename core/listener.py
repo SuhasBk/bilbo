@@ -14,6 +14,7 @@ import json, os, re, subprocess, sys, threading, time, urllib.request, urllib.er
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(BASE / "core"))
 import keyboard, music
+import hlog as hlog_mod
 from hlog import hlog, LOG as HLOG
 from zoneinfo import ZoneInfo
 def now_line():
@@ -136,7 +137,7 @@ def handle(m, content):
         result = out.stdout if out.returncode == 0 else f"ERROR rc={out.returncode}\n{out.stderr}"
     except Exception as e:
         result = f"ERROR {e}"
-    if "\nJOURNAL:" in result:
+    if "\nJOURNAL:" in result and not privacy():
         result, journal = result.split("\nJOURNAL:", 1)
         journal = journal.strip()[:1000]
         if journal:
@@ -214,6 +215,17 @@ def react(msg_id, emoji):
         hlog(f"react failed: {e}", cat="ERROR")
 
 _local = threading.local()
+PRIVACY_MODE = os.environ.get("BILBO_PRIVACY") == "1"
+_privacy_hist = []
+
+def privacy():
+    return bool(getattr(_local, "privacy", False))
+
+def agent_env():
+    env = dict(os.environ)
+    if privacy():
+        env["BILBO_PRIVACY"] = "1"
+    return env
 
 def tty_write(text):
     """Write to the physical terminal (the tmux pane), bypassing the
@@ -275,7 +287,7 @@ def handle_music(action, payload, msg_id=None, source=""):
 def run_scene(text, msg_id=None):
     react(msg_id, "\U0001f440")
     log_start = HLOG.stat().st_size if HLOG.exists() else 0
-    out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")], input=text, capture_output=True, text=True, timeout=300)
+    out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")], input=text, capture_output=True, text=True, timeout=300, env=agent_env())
     hlog(f"scene {text[:60]!r} -> {out.stdout.strip()!r}", cat="OUTPUT")
     react(msg_id, "\u2705" if out.stdout.strip() == "done" else "\u274c")
     post_log_slice(log_start)
@@ -325,7 +337,7 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
         react(msg_id, "👀")
         log_start = HLOG.stat().st_size if HLOG.exists() else 0
         out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")],
-                             input=text, capture_output=True, text=True, timeout=300)
+                             input=text, capture_output=True, text=True, timeout=300, env=agent_env())
         hlog(f"chat home command: {text[:60]!r} -> {out.stdout.strip()!r}", cat="OUTPUT")
         react(msg_id, "✅" if out.stdout.strip() == "done" else "❌")
         post_log_slice(log_start)
@@ -340,8 +352,8 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
         if f.exists(): prefix += f.read_text()[:cap] + "\n"
     j = base / "identity/journal.md"
     if j.exists(): prefix += "Your journal:\n" + j.read_text()[-1000:] + "\n---\n"
-    hist = []
-    if CHAT_HISTORY.exists():
+    hist = list(_privacy_hist) if privacy() else []
+    if not privacy() and CHAT_HISTORY.exists():
         try: hist = json.loads(CHAT_HISTORY.read_text())[-12:]
         except Exception: hist = []
     convo = "\n".join(f"{h['role']}: {h['content']}" for h in hist)
@@ -357,16 +369,21 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
             result = json.loads(resp.read())["message"]["content"].strip()
     except Exception as e:
         result = f"ERROR {e}"
-    if "\nJOURNAL:" in result:
+    if "\nJOURNAL:" in result and not privacy():
         result, journal = result.split("\nJOURNAL:", 1)
         journal = journal.strip()[:1000]
         if journal:
             import datetime
             with open(base / "identity/journal.md", "a") as f:
                 f.write(f"\n## {datetime.datetime.now().isoformat(timespec='seconds')} chat\n{journal}\n")
+    if privacy() and "\nJOURNAL:" in result:
+        result = result.split("\nJOURNAL:", 1)[0]
     result = result.strip()[:1900]
     hist += [{"role": "Aragorn", "content": text}, {"role": "Bilbo", "content": result}]
-    CHAT_HISTORY.write_text(json.dumps(hist[-24:]))
+    if privacy():
+        _privacy_hist[:] = hist[-24:]
+    else:
+        CHAT_HISTORY.write_text(json.dumps(hist[-24:]))
     report_text(result)
     hlog("chat reply posted", cat="OUTPUT")
 
@@ -374,6 +391,10 @@ def keyboard_loop():
     """Text typed at the station, in this tmux pane: same router as
     Discord, no internet. Physical keyboard = Suhas direct."""
     _local.keyboard = True
+    if PRIVACY_MODE:
+        _local.privacy = True
+        hlog_mod.set_suppressed(True)
+        music.set_privacy(True)
     def handle(text):
         hlog(f"keyboard command: {text[:60]!r}", cat="INPUT")
         try:
@@ -381,7 +402,7 @@ def keyboard_loop():
         except Exception as e:
             hlog(f"keyboard command failed: {e}", cat="ERROR")
             tty_print(f"Bilbo: command failed: {e}")
-    tty_print("Bilbo keyboard input ready. Type a command, e.g. play trance on rivendell")
+    tty_print("Bilbo privacy mode (-p): nothing typed here is logged or stored." if PRIVACY_MODE else "Bilbo keyboard input ready. Type a command, e.g. play trance on rivendell")
     keyboard.read_commands(sys.stdin, handle,
                            prompt=lambda: tty_write(keyboard.PROMPT))
 
@@ -419,9 +440,9 @@ if __name__ == "__main__":
     hlog("bilbo listener up", flush=True)
     pin_model()
     skip_unread()
-    if os.environ.get("BILBO_KEYBOARD") == "1" and sys.stdin.isatty():
+    if (os.environ.get("BILBO_KEYBOARD") == "1" or PRIVACY_MODE) and sys.stdin.isatty():
         threading.Thread(target=keyboard_loop, daemon=True).start()
-        hlog("keyboard input thread up (interactive mode)", flush=True)
+        hlog("keyboard input thread up (privacy mode)" if PRIVACY_MODE else "keyboard input thread up (interactive mode)", flush=True)
     else:
         hlog("discord-only mode (keyboard off; restart.sh -i enables)", flush=True)
     while True:

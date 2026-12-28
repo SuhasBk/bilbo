@@ -6,7 +6,7 @@ Contracts (see AGENTS.md): explicit triggers only, mpv never Firefox,
 one Bilbo mpv at a time, stop/kill only ever touch the mpv Bilbo opened.
 External tools run as argv lists with allowlisted inputs, never a shell.
 """
-import json, os, pathlib, re, shutil, signal, socket, subprocess, time
+import json, os, pathlib, re, shutil, signal, socket, subprocess, threading, time
 import urllib.parse
 
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
@@ -15,6 +15,16 @@ CACHE_FILE = BASE / "state/music-cache.json"
 SOCKET_FILE = BASE / "state/mpv.sock"
 LOG_FILE = BASE / "logs/mpv.log"
 CACHE_TTL = 7 * 24 * 3600
+
+_local = threading.local()
+_mem_state = {}
+
+def set_privacy(value):
+    """Privacy mode (-p): no state/cache/log writes on this thread."""
+    _local.privacy = bool(value)
+
+def _privacy():
+    return bool(getattr(_local, "privacy", False))
 PLAY_RE = re.compile(r"^play\s+(.+?)\s+on\s+rivendell$", re.I)
 STOP_RE = re.compile(r"^stop\s+music$", re.I)
 PLAYLIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,}$")
@@ -129,6 +139,8 @@ def _load_json(path):
 
 
 def _save_json(path, data):
+    if _privacy():
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data))
 
@@ -137,7 +149,7 @@ def pick_playlist(query, runner=None, now=None):
     """Cache first (verified again), else search, score, verify in order."""
     now = now or time.time()
     key = " ".join(query.lower().split())
-    cache = _load_json(CACHE_FILE)
+    cache = {} if _privacy() else _load_json(CACHE_FILE)
     hit = cache.get(key)
     if hit and now - hit.get("ts", 0) < CACHE_TTL:
         try:
@@ -192,7 +204,7 @@ def _proc_cmdline(pid):
 
 def _recorded_mpv():
     """The mpv Bilbo opened, verified by pid + cmdline. Never guesses."""
-    state = _load_json(STATE_FILE)
+    state = dict(_mem_state) if _privacy() else _load_json(STATE_FILE)
     pid = state.get("pid")
     if not isinstance(pid, int):
         return None, state
@@ -246,16 +258,24 @@ def launch_mpv(url, title, query="", source=""):
             f"--script-opts=ytdl_hook-ytdl_path={_yt_dlp_path()}",
             "--ytdl-format=bestvideo[height<=720]+bestaudio/best[height<=720]/best",
             f"--title=Bilbo Music: {title}", url]
-    with LOG_FILE.open("a") as log:
+    if _privacy():
         proc = subprocess.Popen(argv, cwd=str(BASE), env=desktop_env(),
-                                stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                start_new_session=True)
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        with LOG_FILE.open("a") as log:
+            proc = subprocess.Popen(argv, cwd=str(BASE), env=desktop_env(),
+                                    stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                    start_new_session=True)
     time.sleep(1.5)
     if proc.poll() is not None:
         tail = LOG_FILE.read_text(errors="replace")[-400:].strip()
         raise RuntimeError(f"mpv exited immediately (rc={proc.returncode}): {tail}")
-    _save_json(STATE_FILE, {"pid": proc.pid, "url": url, "title": title,
-                            "query": query, "source": source, "started": time.time()})
+    record = {"pid": proc.pid, "url": url, "title": title,
+              "query": query, "source": source, "started": time.time()}
+    if _privacy():
+        _mem_state.clear(); _mem_state.update(record)
+    _save_json(STATE_FILE, record)
     return proc.pid
 
 

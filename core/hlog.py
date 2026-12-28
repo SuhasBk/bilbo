@@ -4,7 +4,7 @@ One line per event: timestamp [CATEGORY] message, category tag colored
 ANSI so `tail -f logs/harness.log` reads at a glance. Set NO_COLOR or
 BILBO_LOG_COLOR=0 to disable colors (tags remain, grep-friendly).
 """
-import os, pathlib, time
+import os, pathlib, threading, time
 
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
 LOG = BASE / "logs" / "harness.log"
@@ -35,7 +35,18 @@ def format_line(msg, cat="SYSTEM", when=None):
     stamp = time.strftime("%Y-%m-%d %H:%M:%S", when) if when else time.strftime("%Y-%m-%d %H:%M:%S")
     return f"{stamp} {tag} {msg}"
 
+_local = threading.local()
+
+def set_suppressed(value):
+    """Privacy mode (-p): this thread writes no log content."""
+    _local.suppressed = bool(value)
+
+def suppressed():
+    return bool(getattr(_local, "suppressed", False)) or os.environ.get("BILBO_PRIVACY") == "1"
+
 def hlog(msg, cat="SYSTEM", **kw):
+    if suppressed():
+        return
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with LOG.open("a") as f:
         f.write(format_line(msg, cat) + "\n")

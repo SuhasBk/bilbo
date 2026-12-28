@@ -83,6 +83,11 @@ Rules that follow from the structure:
 - Fixed actions only. No shell, no arbitrary commands, no file writes
   outside Bilbo's own folder. External tools (yt-dlp, mpv) are invoked as
   argv lists with allowlisted inputs, never through a shell.
+- Privacy mode `./restart.sh -p` (Dec 27, 2026): keyboard road logs
+  and stores nothing (no harness log content, chat history, journal,
+  music state/cache/log; context in memory only). Discord road keeps
+  polling, logging, and reporting normally. Thread-local suppression;
+  agent subprocess inherits BILBO_PRIVACY=1.
 - Two input doors, one router: Discord (remote) and the physical
   keyboard in the listener's tmux pane (local, no internet; typed
   commands route through the same `handle_chat`, feedback prints in
