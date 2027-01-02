@@ -19,9 +19,9 @@ esac
 git fetch origin
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
   echo "=== incoming commits ==="
-  git log --oneline HEAD..origin/main
+  git --no-pager log --oneline HEAD..origin/main
   echo "=== diff (what will run on Rivendell) ==="
-  git diff HEAD..origin/main
+  git --no-pager diff HEAD..origin/main
   if [ ! -t 0 ]; then
     echo "refusing: new code needs Suhas's review in a terminal" >&2; exit 1
   fi
