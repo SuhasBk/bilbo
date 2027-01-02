@@ -125,6 +125,11 @@ Rules that follow from the structure:
   normalize() contract, fixed actions only, no lock capability.
   Kept: no notes/definitions through the home channel (it executes),
   kill-switch-nuke confirmation, scene exactness.**
+- Fellowship daily chain (Jan 2, 2027): cron on Rivendell weekdays 9 AM
+  runs `core/fellowship.py daily` (scan -> Bilbo judges -> quote audit ->
+  verdicts posted to Palantir; empty day reports "no jobs", no silence).
+  `GANDALF_FELLOWSHIP` spell is break-glass only: Gandalf casts it only
+  when Suhas explicitly says so. Normally Bilbo starts by cron alone.
 - Feedback is part of the contract: pickup/completion reactions and the
   harness log slice for scenes, home, and music commands. A command that
   fails says so in the Palantir; silence is a bug.

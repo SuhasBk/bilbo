@@ -72,6 +72,11 @@ def poll():
             react(m["id"], "\U0001f440")
         if content.startswith("GANDALF_TASK"):
             handle(m, content)
+        elif content.startswith("GANDALF_FELLOWSHIP"):
+            # Break-glass trigger (Suhas, Jan 2, 2027): Bilbo starts the
+            # Fellowship daily chain by cron normally; Gandalf casts this
+            # spell only when Suhas explicitly says so.
+            handle_fellowship()
         elif content.startswith("GANDALF_HEALTH"):
             handle_health()
         elif content.startswith("GANDALF_MUSIC"):
@@ -162,6 +167,31 @@ HEALTH_CMDS = [
     ["systemctl", "is-active", "ollama", "jellyfin"],
     ["sensors"],
 ]
+_fellowship_lock = threading.Lock()
+
+def handle_fellowship():
+    if not _fellowship_lock.acquire(blocking=False):
+        DONE.mkdir(parents=True, exist_ok=True)
+        pth = DONE / "fellowship.md"
+        pth.write_text("Fellowship daily already running; spell ignored.\n")
+        post_result("fellowship", pth, "already running")
+        hlog("fellowship spell ignored: already running", flush=True, cat="TASK")
+        return
+    def run():
+        try:
+            hlog("fellowship daily started by spell", flush=True, cat="TASK")
+            out = subprocess.run(["python3", str(BASE / "core/fellowship.py"), "daily"],
+                                 capture_output=True, text=True, timeout=3600)
+            if out.returncode != 0:
+                DONE.mkdir(parents=True, exist_ok=True)
+                pth = DONE / "fellowship.md"
+                pth.write_text(f"Fellowship daily FAILED rc={out.returncode}\n{out.stderr[-2000:]}\n")
+                post_result("fellowship", pth, "daily failed")
+            hlog(f"fellowship daily done rc={out.returncode}", flush=True, cat="TASK")
+        finally:
+            _fellowship_lock.release()
+    threading.Thread(target=run, daemon=True).start()
+
 def handle_health():
     lines = []
     for cmd in HEALTH_CMDS:
