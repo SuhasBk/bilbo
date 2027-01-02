@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Fellowship scanner: zero-token job discovery from public ATS APIs.
+
+Greenhouse/Lever/Ashby public boards -> mechanical filters -> shortlist.
+Then build_bilbo_task() fetches full JD text for shortlisted roles only and
+writes the bare filter prompt Bilbo judges (exact-quote rejects, never
+approves). Architecture borrowed from santifer/career-ops (read-only study;
+no career-ops code adopted). Forged Jan 2, 2027 at Suhas's word.
+
+Run: python3 core/fellowship.py scan | task [shortlist.jsonl]
+Runtime state lands in state/fellowship/ (gitignored).
+"""
+import json, re, sys, urllib.request
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+STATE = BASE / "state" / "fellowship"
+COMPANIES = json.loads((Path(__file__).parent / "fellowship_companies.json").read_text())
+SALARY_FLOOR = 110000
+FRESHNESS_HOURS = 48
+MAX_FINALISTS = 10  # TOP only; never padded to reach 10
+
+TITLE_OK = re.compile(r"\b(senior|staff|principal|lead)\b", re.I)
+TITLE_DOMAIN = re.compile(r"(cloud|platform|infrastructure|devops|sre|site reliability|backend|back-end|software engineer|systems engineer|distributed)", re.I)
+TITLE_BAD = re.compile(r"(intern|junior|associate|manager|director|vp |head of|sales|marketing|recruit|designer|product manager|data scientist|analyst|support|qa |test engineer|mobile|ios|android|frontend|front-end|full.?stack)", re.I)
+US = re.compile(r"(united states|usa|remote.*us|us remote|, (AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b|new york|san francisco|seattle|austin|boston|chicago|denver|atlanta|dallas|los angeles|san jose|sunnyvale|mountain view|palo alto|redmond|bellevue|portland|phoenix|houston|miami|washington)", re.I)
+NON_US = re.compile(r"(india|bangalore|bengaluru|hyderabad|pune|canada|toronto|vancouver|london|united kingdom|ireland|dublin|germany|berlin|france|paris|netherlands|amsterdam|singapore|australia|sydney|japan|tokyo|brazil|mexico|poland|romania|ukraine|israel|tel aviv|spain|madrid|portugal|lisbon|italy|sweden|stockholm|norway|denmark|finland|switzerland|zurich|austria|vienna|czech|prague|hungary|budapest|greece|turkey|egypt|nigeria|kenya|south africa|argentina|chile|colombia|peru|philippines|vietnam|indonesia|malaysia|thailand|korea|seoul|taiwan|hong kong|china|beijing|shanghai)", re.I)
+
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "bilbo-fellowship/1.0 (personal job search)"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+def parse_date(s):
+    if not s:
+        return None
+    if isinstance(s, (int, float)):
+        return datetime.fromtimestamp(s / 1000 if s > 1e11 else s, tz=timezone.utc)
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+def salary_floor_ok(text):
+    """Reject only when the entire stated range sits below the floor.
+    No stated salary passes."""
+    if not text:
+        return True
+    nums = [int(n.replace(",", "")) for n in re.findall(r"\$\s?([\d,]{5,})", text)]
+    nums = [n for n in nums if 30000 <= n <= 900000]
+    return not nums or max(nums) >= SALARY_FLOOR
+
+def keep(title, location, posted, salary_text, now=None):
+    if not TITLE_OK.search(title) or not TITLE_DOMAIN.search(title):
+        return False
+    if TITLE_BAD.search(title):
+        return False
+    loc = location or ""
+    if NON_US.search(loc) and not US.search(loc):
+        return False
+    if loc and not US.search(loc) and "remote" not in loc.lower():
+        return False
+    if posted:
+        now = now or datetime.now(timezone.utc)
+        if now - posted > timedelta(hours=FRESHNESS_HOURS):
+            return False
+    return salary_floor_ok(salary_text)
+
+def strip_html(s):
+    return re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", s or "")).strip()
+
+def scan_greenhouse(slug):
+    data = get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs")
+    out = []
+    for j in data.get("jobs", []):
+        posted = parse_date(j.get("first_published") or j.get("updated_at"))
+        loc = (j.get("location") or {}).get("name", "")
+        if keep(j["title"], loc, posted, ""):
+            out.append(dict(company=slug, title=j["title"], location=loc,
+                            url=j["absolute_url"], ats="greenhouse",
+                            posted=posted.isoformat() if posted else None))
+    return out
+
+def scan_lever(slug):
+    data = get(f"https://api.lever.co/v0/postings/{slug}?mode=json")
+    out = []
+    for j in data:
+        posted = parse_date(j.get("createdAt"))
+        loc = (j.get("categories") or {}).get("location", "")
+        sal = j.get("salaryRange") or {}
+        sal_text = f"${sal.get('min','')} ${sal.get('max','')}" if sal else j.get("descriptionPlain", "")
+        if keep(j["text"], loc, posted, sal_text):
+            out.append(dict(company=slug, title=j["text"], location=loc,
+                            url=j["hostedUrl"], ats="lever",
+                            posted=posted.isoformat() if posted else None))
+    return out
+
+def scan_ashby(slug):
+    data = get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true")
+    out = []
+    for j in data.get("jobs", []):
+        posted = parse_date(j.get("publishedAt"))
+        if keep(j["title"], j.get("location", ""), posted, json.dumps(j.get("compensation") or {})):
+            out.append(dict(company=slug, title=j["title"], location=j.get("location", ""),
+                            url=j["jobUrl"], ats="ashby",
+                            posted=posted.isoformat() if posted else None))
+    return out
+
+SCANNERS = {"greenhouse": scan_greenhouse, "lever": scan_lever, "ashby": scan_ashby}
+
+def scan(state_dir=STATE):
+    state_dir.mkdir(parents=True, exist_ok=True)
+    seen_path = state_dir / "seen.json"
+    seen = set(json.loads(seen_path.read_text())) if seen_path.exists() else set()
+    fresh, errors, seen_keys = [], [], set()
+    for ats, slugs in COMPANIES.items():
+        for slug in slugs:
+            try:
+                for job in SCANNERS[ats](slug):
+                    key = (job["company"], job["title"].lower())
+                    if job["url"] not in seen and key not in seen_keys:
+                        seen_keys.add(key)
+                        fresh.append(job)
+                        seen.add(job["url"])
+            except Exception as e:
+                errors.append(f"{ats}/{slug}: {type(e).__name__}")
+    seen_path.write_text(json.dumps(sorted(seen)))
+    out_path = state_dir / f"shortlist-{datetime.now(timezone.utc):%Y-%m-%d}.jsonl"
+    with out_path.open("a") as f:
+        for job in fresh:
+            f.write(json.dumps(job) + "\n")
+    return fresh, errors, out_path
+
+def fetch_jd(job):
+    """Full JD text from the official ATS endpoint. '' if unavailable."""
+    try:
+        if job["ats"] == "greenhouse":
+            jid = job["url"].rstrip("/").split("/")[-1].split("?")[0]
+            data = get(f"https://boards-api.greenhouse.io/v1/boards/{job['company']}/jobs/{jid}")
+            return strip_html(data.get("content", ""))[:6000]
+        if job["ats"] == "lever":
+            for j in get(f"https://api.lever.co/v0/postings/{job['company']}?mode=json"):
+                if j.get("hostedUrl") == job["url"]:
+                    parts = [j.get("descriptionPlain", "")]
+                    for l in j.get("lists", []):
+                        parts.append(l.get("text", "") + " " + strip_html(l.get("content", "")))
+                    parts.append(j.get("additionalPlain", ""))
+                    return " ".join(parts)[:6000]
+        if job["ats"] == "ashby":
+            for j in get(f"https://api.ashbyhq.com/posting-api/job-board/{job['company']}").get("jobs", []):
+                if j.get("jobUrl") == job["url"]:
+                    return strip_html(j.get("descriptionHtml", ""))[:6000]
+    except Exception:
+        return ""
+    return ""
+
+PROMPT = """You are a job-posting filter. For each posting below, decide PASS or REJECT.
+
+REJECT only if the posting text itself contains one of these, quoted EXACTLY:
+1. A statement that the employer will not / cannot sponsor work visas (H-1B or similar), now or in future.
+2. A requirement that applicants be US citizens or permanent residents only.
+3. A level far below senior (e.g. entry-level, 0-2 years) or far above (e.g. 12+ years required).
+
+Rules:
+- Quote the exact sentence from the posting for every REJECT. If you cannot quote it, it is a PASS.
+- Absence of sponsorship mention is a PASS, never a reject.
+- Do not judge fit, skills, salary, or quality. Only the three disqualifiers above.
+- Output one line per posting, exactly:
+  <number> PASS
+  <number> REJECT "<exact quote>"
+Nothing else. No explanations.
+
+POSTINGS:
+"""
+
+def build_bilbo_task(shortlist_path, state_dir=STATE):
+    jobs = [json.loads(l) for l in Path(shortlist_path).read_text().splitlines() if l.strip()]
+    blocks = []
+    for i, job in enumerate(jobs, 1):
+        jd = job.get("jd") or fetch_jd(job)
+        blocks.append(f"--- POSTING {i}: {job['company']} | {job['title']} | {job['location']} | {job['url']}\n{jd or '[JD text unavailable]'}")
+    out = state_dir / f"bilbo-task-{Path(shortlist_path).stem.replace('shortlist-', '')}.txt"
+    out.write_text(PROMPT + "\n\n".join(blocks))
+    return out, len(jobs)
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "scan"
+    if cmd == "scan":
+        fresh, errors, out_path = scan()
+        print(f"new={len(fresh)} errors={len(errors)} -> {out_path}")
+        for job in fresh:
+            print(f"- {job['company']} | {job['title']} | {job['location']} | {job['posted']}")
+        if errors:
+            print("board errors:", ", ".join(errors))
+    elif cmd == "task":
+        shortlist = Path(sys.argv[2]) if len(sys.argv) > 2 else max(STATE.glob("shortlist-*.jsonl"))
+        out, n = build_bilbo_task(shortlist)
+        print(f"{n} postings -> {out} ({out.stat().st_size} bytes)")
+    else:
+        sys.exit(f"unknown command: {cmd}")
