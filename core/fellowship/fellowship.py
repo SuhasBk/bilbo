@@ -34,16 +34,31 @@ COMPANIES = {}
 for _c in _portals:
     if _c.get("enabled", True):
         COMPANIES.setdefault(_c["ats"], []).append(_c["slug"])
-SALARY_FLOOR = PROFILE.get("salary_floor", 110000)
-FRESHNESS_HOURS = PROFILE.get("freshness_hours", 48)
-MAX_FINALISTS = PROFILE.get("max_finalists", 10)  # TOP only; never padded
-BATCH = PROFILE.get("batch_size", 4)  # postings per Bilbo task (small context)
-_PAT = PROFILE.get("patterns", {})
-TITLE_OK = re.compile(_PAT.get("title_ok", r"\b(senior|staff|principal|lead)\b"), re.I)
-TITLE_DOMAIN = re.compile(_PAT.get("title_domain", r"(cloud|platform|infrastructure|devops|sre|backend|software engineer)"), re.I)
-TITLE_BAD = re.compile(_PAT.get("title_bad", r"(intern|junior|manager|director)"), re.I)
-US = re.compile(_PAT.get("us", r"(united states|usa)"), re.I)
-NON_US = re.compile(_PAT.get("non_us", r"(india|canada|london)"), re.I)
+
+# Single control panel: config/profile.json. No policy defaults in code;
+# a missing key fails loudly instead of silently using a baked-in rule.
+def _req(key):
+    if key not in PROFILE:
+        raise RuntimeError(f"config/profile.json missing required key: {key}")
+    return PROFILE[key]
+
+SALARY_FLOOR = _req("salary_floor")
+FRESHNESS_HOURS = _req("freshness_hours")
+MAX_FINALISTS = _req("max_finalists")
+BATCH = _req("batch_size")
+MAX_YEARS = _req("max_years_required")
+SPONSOR_UNKNOWN_PASSES = _req("sponsor_unknown_passes")
+_PAT = _req("patterns")
+def _pat(key):
+    if key not in _PAT:
+        raise RuntimeError(f"config/profile.json patterns missing: {key}")
+    return re.compile(_PAT[key], re.I)
+TITLE_OK = _pat("title_ok")
+TITLE_DOMAIN = _pat("title_domain")
+TITLE_BAD = _pat("title_bad")
+US = _pat("us")
+NON_US = _pat("non_us")
+BELOW_SENIOR = _pat("below_senior")
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "bilbo-fellowship/1.0 (personal job search)"})
@@ -178,12 +193,27 @@ def fetch_jd(job):
         return ""
     return ""
 
-PROMPT = """You are a job-posting filter. For each posting below, decide PASS or REJECT.
+def jd_level_gate(jd):
+    """Deterministic level gate (Jan 2, 2027: Bilbo passed a 10+-year
+    Senior Staff role and a new-grad policy role). Returns reject
+    reason or None. Runs before Bilbo; he never sees gated postings."""
+    text = jd or ""
+    m = re.search(r"\b(\d{1,2})\s*\+?\s*(?:-|to)\s*\d{1,2}\s*years?[^.]{0,40}experience", text, re.I)
+    if not m:
+        m = re.search(r"\b(\d{1,2})\s*\+\s*years?[^.]{0,40}experience", text, re.I)
+    if m and int(m.group(1)) >= MAX_YEARS:
+        return f"requires {m.group(1)}+ years (ceiling {MAX_YEARS})"
+    low = BELOW_SENIOR.search(text)
+    if low:
+        return f"below senior: '{low.group(1)}' in JD"
+    return None
+
+PROMPT = f"""You are a job-posting filter. For each posting below, decide PASS or REJECT.
 
 REJECT only if the posting text itself contains one of these, quoted EXACTLY:
 1. A statement that the employer will not / cannot sponsor work visas (H-1B or similar), now or in future.
 2. A requirement that applicants be US citizens or permanent residents only.
-3. A level far below senior (e.g. entry-level, 0-2 years) or far above (e.g. 12+ years required).
+3. A level far below senior (entry-level, new grad, early-career, 0-2 years) or far above ({MAX_YEARS}+ years required). Quote the exact years/level line.
 
 Rules:
 - Quote the exact sentence from the posting for every REJECT. If you cannot quote it, it is a PASS.
@@ -270,23 +300,36 @@ def daily(model="llama3.1:8b"):
         verdicts_path.write_text(f"# Fellowship {date_str}\n\nNo new jobs. Scanner checked {sum(len(v) for v in COMPANIES.values())} boards, {len(errors)} errors.\n")
         post_verdicts(date_str, verdicts_path, "no jobs")
         return verdicts_path
-    files, n = build_bilbo_task(shortlist_path)
     jobs = [json.loads(l) for l in Path(shortlist_path).read_text().splitlines() if l.strip()]
-    # Only today's fresh postings are in the last n lines; audit needs JD text.
-    jobs_with_jd = {}
-    for i, job in enumerate(jobs[-n:], 1):
-        jobs_with_jd[i] = job.get("jd") or fetch_jd(job)
-    lines = [f"# Fellowship {date_str}", "", f"{n} new postings, {len(errors)} board errors.", ""]
+    n = len(fresh)
+    todays = jobs[-n:]
     try:
         sys.path.insert(0, str(Path(__file__).parent))
         import sponsors
         index = sponsors.load_index()
     except Exception:
         index = {}
-    for i, job in enumerate(jobs[-n:], 1):
-        t, filings, yr = sponsors.tier(job['company'], index) if index else ("unknown", 0, None)
-        sponsor = f"sponsor: proven ({filings} filings, latest {yr})" if t == "proven" else "sponsor: unknown"
+    for job in todays:
+        job["jd"] = job.get("jd") or fetch_jd(job)
+        job["gate"] = jd_level_gate(job["jd"])
+        t, filings, yr = sponsors.tier(job["company"], index) if index else ("unknown", 0, None)
+        job["sponsor"] = f"proven ({filings} filings, latest {yr})" if t == "proven" else "unknown"
+        if not job["gate"] and t != "proven" and not SPONSOR_UNKNOWN_PASSES:
+            job["gate"] = "sponsor unknown and sponsor_unknown_passes=false"
+    survivors = [j for j in todays if not j["gate"]]
+    gated = [j for j in todays if j["gate"]]
+    surv_path = STATE / f"shortlist-{date_str}-survivors.jsonl"
+    surv_path.write_text("\n".join(json.dumps(j) for j in survivors) + ("\n" if survivors else ""))
+    files, _ = build_bilbo_task(surv_path) if survivors else ([], 0)
+    jobs_with_jd = {i: job["jd"] for i, job in enumerate(survivors, 1)}
+    lines = [f"# Fellowship {date_str}", "", f"{n} new postings, {len(errors)} board errors.", ""]
+    for i, job in enumerate(survivors, 1):
+        sponsor = f"sponsor: {job['sponsor']}"
         lines.append(f"{i}. {job['company']} | {job['title']} | {job['location']} | {sponsor} | {job['url']}")
+    if gated:
+        lines += ["", "## Mechanical level gate (never reached Bilbo)", ""]
+        for job in gated:
+            lines.append(f"- {job['company']} | {job['title']} | {job['gate']} | {job['url']}")
     lines += ["", "## Bilbo verdicts", ""]
     all_verdicts = []
     for f in files:
@@ -302,7 +345,7 @@ def daily(model="llama3.1:8b"):
         for num, ok, quote in audit:
             lines.append(f"- posting {num}: {'quote verified' if ok else 'QUOTE NOT FOUND - reject overturned'}: \"{quote}\"")
     verdicts_path.write_text("\n".join(lines) + "\n")
-    post_verdicts(date_str, verdicts_path, f"{n} postings judged")
+    post_verdicts(date_str, verdicts_path, f"{len(survivors)} judged, {len(gated)} gated")
     return verdicts_path
 
 if __name__ == "__main__":

@@ -51,6 +51,16 @@ cases += [
 _jd = {1: "We are unable to sponsor visas at this time. Great team.", 2: "No sponsorship mention here."}
 _a = audit_rejects('1 REJECT "We are unable to sponsor visas at this time."\n2 REJECT "invented quote"', _jd)
 cases += [(_a[0][1], True), (_a[1][1], False), (len(_a), 2)]
+# level gate (Jan 2, 2027 misses: Gusto 10+, Perplexity new-grad policy)
+from fellowship import jd_level_gate, TITLE_BAD
+cases += [
+    (jd_level_gate("10+ years of software engineering experience") is not None, True),
+    (jd_level_gate("8-10 years of experience") is not None, True),
+    (jd_level_gate("5+ years of backend experience"), None),
+    (jd_level_gate("early-career engineers (new grads welcome)") is not None, True),
+    (jd_level_gate("Strong Python, significant experience"), None),
+    (bool(TITLE_BAD.search("Member of Technical Staff, AI Policy")), True),
+]
 failed = [i for i, (got, want) in enumerate(cases) if got != want]
 if failed:
     print(f"FAIL cases {failed}")
