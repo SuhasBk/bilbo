@@ -13,13 +13,15 @@ README.md          what Bilbo is and how to run him
 .gitignore         runtime/private paths that never leave Rivendell
 restart.sh         review diff, pull, test, restart listener (Rivendell)
 rivendell-boot.sh  boot-time bring-up
+config/            profile.example.json (template); profile.json live criteria, gitignored
+portals.json       Fellowship companies to scan (name/ats/slug/enabled)
+templates/         portals.example.json
 core/              all code, and only code
   listener.py      single entrypoint: Discord polling and routing
   bilbo_agent.py   home-command intents, normalize(), HA MCP calls
   bilbo_mcp.py     tools Bilbo calls (HA stays a separate MCP)
   music.py         adhoc music: search, pick, mpv play/stop
   fellowship.py    zero-token ATS job scanner + Bilbo prose-filter task builder
-  fellowship_companies.json  scanner company boards (Greenhouse/Lever/Ashby slugs)
   hlog.py          colored categorized harness log (shared by listener + agent)
   watchdog.py      health checks, backup verification
   discover_entities.py  helper to find HA entity IDs

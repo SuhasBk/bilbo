@@ -17,16 +17,33 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
 STATE = BASE / "state" / "fellowship"
-COMPANIES = json.loads((Path(__file__).parent / "fellowship_companies.json").read_text())
-SALARY_FLOOR = 110000
-FRESHNESS_HOURS = 48
-MAX_FINALISTS = 10  # TOP only; never padded to reach 10
 
-TITLE_OK = re.compile(r"\b(senior|staff|principal|lead)\b", re.I)
-TITLE_DOMAIN = re.compile(r"(cloud|platform|infrastructure|devops|sre|site reliability|backend|back-end|software engineer|systems engineer|distributed)", re.I)
-TITLE_BAD = re.compile(r"(intern|junior|associate|manager|director|vp |head of|sales|marketing|recruit|designer|product manager|data scientist|analyst|support|qa |test engineer|mobile|ios|android|frontend|front-end|full.?stack)", re.I)
-US = re.compile(r"(united states|usa|remote.*us|us remote|, (AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b|new york|san francisco|seattle|austin|boston|chicago|denver|atlanta|dallas|los angeles|san jose|sunnyvale|mountain view|palo alto|redmond|bellevue|portland|phoenix|houston|miami|washington)", re.I)
-NON_US = re.compile(r"(india|bangalore|bengaluru|hyderabad|pune|canada|toronto|vancouver|london|united kingdom|ireland|dublin|germany|berlin|france|paris|netherlands|amsterdam|singapore|australia|sydney|japan|tokyo|brazil|mexico|poland|romania|ukraine|israel|tel aviv|spain|madrid|portugal|lisbon|italy|sweden|stockholm|norway|denmark|finland|switzerland|zurich|austria|vienna|czech|prague|hungary|budapest|greece|turkey|egypt|nigeria|kenya|south africa|argentina|chile|colombia|peru|philippines|vietnam|indonesia|malaysia|thailand|korea|seoul|taiwan|hong kong|china|beijing|shanghai)", re.I)
+# career-ops structure: policy lives in config, never hardcoded here.
+# config/profile.json is Suhas's live criteria (gitignored; copy from
+# config/profile.example.json). portals.json lists companies to scan.
+def _load_json(path, fallback):
+    try:
+        return json.loads(path.read_text())
+    except Exception:
+        return fallback
+
+PROFILE = _load_json(BASE / "config" / "profile.json",
+                     _load_json(BASE / "config" / "profile.example.json", {}))
+_portals = _load_json(BASE / "portals.json", {"companies": []}).get("companies", [])
+COMPANIES = {}
+for _c in _portals:
+    if _c.get("enabled", True):
+        COMPANIES.setdefault(_c["ats"], []).append(_c["slug"])
+SALARY_FLOOR = PROFILE.get("salary_floor", 110000)
+FRESHNESS_HOURS = PROFILE.get("freshness_hours", 48)
+MAX_FINALISTS = PROFILE.get("max_finalists", 10)  # TOP only; never padded
+BATCH = PROFILE.get("batch_size", 4)  # postings per Bilbo task (small context)
+_PAT = PROFILE.get("patterns", {})
+TITLE_OK = re.compile(_PAT.get("title_ok", r"\b(senior|staff|principal|lead)\b"), re.I)
+TITLE_DOMAIN = re.compile(_PAT.get("title_domain", r"(cloud|platform|infrastructure|devops|sre|backend|software engineer)"), re.I)
+TITLE_BAD = re.compile(_PAT.get("title_bad", r"(intern|junior|manager|director)"), re.I)
+US = re.compile(_PAT.get("us", r"(united states|usa)"), re.I)
+NON_US = re.compile(_PAT.get("non_us", r"(india|canada|london)"), re.I)
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "bilbo-fellowship/1.0 (personal job search)"})
@@ -180,7 +197,6 @@ Nothing else. No explanations.
 POSTINGS:
 """
 
-BATCH = 4  # postings per Bilbo task: llama3.1:8b context is small; keep each task ~2.5k tokens
 
 def build_bilbo_task(shortlist_path, state_dir=STATE):
     """One task file per batch of BATCH postings. Returns (files, total)."""

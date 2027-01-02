@@ -18,3 +18,4 @@ state/music-cache.json
 state/mpv.sock
 state/deployed-sha
 state/fellowship/
+config/profile.json

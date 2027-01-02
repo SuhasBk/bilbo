@@ -1,0 +1,16 @@
+{
+ "companies": [
+  {
+   "name": "exampleco",
+   "ats": "greenhouse",
+   "slug": "exampleco",
+   "enabled": true
+  },
+  {
+   "name": "otherco",
+   "ats": "ashby",
+   "slug": "otherco",
+   "enabled": false
+  }
+ ]
+}

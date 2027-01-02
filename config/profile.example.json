@@ -1,0 +1,21 @@
+{
+ "target_roles": [
+  "cloud",
+  "platform",
+  "infrastructure",
+  "devops",
+  "backend"
+ ],
+ "salary_floor": 110000,
+ "freshness_hours": 48,
+ "max_finalists": 10,
+ "batch_size": 4,
+ "sponsorship_required": true,
+ "patterns": {
+  "title_ok": "\\b(senior|staff|principal|lead)\\b",
+  "title_domain": "(cloud|platform|infrastructure|devops|sre|site reliability|backend|back-end|software engineer|systems engineer|distributed)",
+  "title_bad": "(intern|junior|associate|manager|director|vp |head of|sales|marketing|recruit|designer|product manager|data scientist|analyst|support|qa |test engineer|mobile|ios|android|frontend|front-end|full.?stack)",
+  "us": "(united states|usa|remote.*us|us remote|, (AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\\b|new york|san francisco|seattle|austin|boston|chicago|denver|atlanta|dallas|los angeles|san jose|sunnyvale|mountain view|palo alto|redmond|bellevue|portland|phoenix|houston|miami|washington)",
+  "non_us": "(india|bangalore|bengaluru|hyderabad|pune|canada|toronto|vancouver|london|united kingdom|ireland|dublin|germany|berlin|france|paris|netherlands|amsterdam|singapore|australia|sydney|japan|tokyo|brazil|mexico|poland|romania|ukraine|israel|tel aviv|spain|madrid|portugal|lisbon|italy|sweden|stockholm|norway|denmark|finland|switzerland|zurich|austria|vienna|czech|prague|hungary|budapest|greece|turkey|egypt|nigeria|kenya|south africa|argentina|chile|colombia|peru|philippines|vietnam|indonesia|malaysia|thailand|korea|seoul|taiwan|hong kong|china|beijing|shanghai)"
+ }
+}
