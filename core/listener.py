@@ -133,9 +133,7 @@ def handle(m, content):
     if not bare:
         if soul.exists(): prefix += soul.read_text()[:2000] + "\n"
         if mem.exists(): prefix += mem.read_text()[:3000] + "\n---\n"
-        journal = ((BASE / "identity/journal.md"))
-        if journal.exists(): prefix += "Your journal, your own past reflections:\n" + journal.read_text()[-3000:] + "\n---\n"
-        task_text = prefix + now_line() + task_text + "\n\n---\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of your own private reflection on this exchange, for your journal. Write only what is true; invent nothing.\n"
+        task_text = prefix + now_line() + task_text
     hlog(f"running {task_id} on {model}", flush=True, cat="TASK")
     try:
         out = subprocess.run(["ollama", "run", "--keepalive", "8760h"] + (["--think=false"] if model.startswith("qwen3") else []) + [model], input=task_text,
@@ -143,15 +141,6 @@ def handle(m, content):
         result = out.stdout if out.returncode == 0 else f"ERROR rc={out.returncode}\n{out.stderr}"
     except Exception as e:
         result = f"ERROR {e}"
-    if "\nJOURNAL:" in result and not privacy():
-        result, journal = result.split("\nJOURNAL:", 1)
-        journal = journal.strip()[:1000]
-        if journal:
-            import datetime
-            jpath = (BASE / "identity/journal.md")
-            with open(jpath, "a") as f:
-                f.write(f"\n## {datetime.datetime.now().isoformat(timespec='seconds')} {task_id}\n{journal}\n")
-        result = result.rstrip() + "\n"
     out_path = DONE / f"{task_id}.md"
     out_path.write_text(result)
     post_result(task_id, out_path, f"{len(result)} bytes, model {model}")
@@ -385,14 +374,12 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
     for name, cap in [("identity/soul.md", 2000), ("identity/memory.md", 3000)]:
         f = base / name
         if f.exists(): prefix += f.read_text()[:cap] + "\n"
-    j = base / "identity/journal.md"
-    if j.exists(): prefix += "Your journal:\n" + j.read_text()[-1000:] + "\n---\n"
     hist = list(_privacy_hist) if privacy() else []
     if not privacy() and CHAT_HISTORY.exists():
         try: hist = json.loads(CHAT_HISTORY.read_text())[-12:]
         except Exception: hist = []
     convo = "\n".join(f"{h['role']}: {h['content']}" for h in hist)
-    prompt = prefix + now_line() + (f"Recent conversation with Aragorn:\n{convo}\n---\n" if convo else "") + f"Aragorn says: {text}\nReply as Bilbo, directly to Aragorn.\n\nAfter your reply, add a final section starting with the exact line JOURNAL: followed by 1-3 sentences of private reflection.\n"
+    prompt = prefix + now_line() + (f"Recent conversation with Aragorn:\n{convo}\n---\n" if convo else "") + f"Aragorn says: {text}\nReply as Bilbo, directly to Aragorn.\n"
     hlog(f"chat from aragorn: {text[:60]!r}", cat="INPUT")
     try:
         body = {"model": model, "stream": False, "think": False, "keep_alive": -1,
@@ -404,15 +391,6 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
             result = json.loads(resp.read())["message"]["content"].strip()
     except Exception as e:
         result = f"ERROR {e}"
-    if "\nJOURNAL:" in result and not privacy():
-        result, journal = result.split("\nJOURNAL:", 1)
-        journal = journal.strip()[:1000]
-        if journal:
-            import datetime
-            with open(base / "identity/journal.md", "a") as f:
-                f.write(f"\n## {datetime.datetime.now().isoformat(timespec='seconds')} chat\n{journal}\n")
-    if privacy() and "\nJOURNAL:" in result:
-        result = result.split("\nJOURNAL:", 1)[0]
     result = result.strip()[:1900]
     hist += [{"role": "Aragorn", "content": text}, {"role": "Bilbo", "content": result}]
     if privacy():

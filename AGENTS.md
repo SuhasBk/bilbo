@@ -24,7 +24,7 @@ core/              all code, and only code, split by domain (Jan 2, 2027)
   system/          watchdog.py health/backup, speaker_ping.sh (cron on Rivendell)
   shared/          hlog.py colored harness log, keyboard.py privacy keyboard
   tests/           test_*.py unit tests
-identity/          soul.md, memory.md, journal.md, brief.md (private, gitignored)
+identity/          soul.md, memory.md (private, gitignored; no journal — removed Jan 2, 2027, it lagged the 8B model)
 state/             runtime state JSON, sockets, caches (gitignored)
 logs/              harness.log, mpv.log (gitignored)
 tasks/             task inbox/done files (gitignored)
@@ -87,7 +87,7 @@ Rules that follow from the structure:
   outside Bilbo's own folder. External tools (yt-dlp, mpv) are invoked as
   argv lists with allowlisted inputs, never through a shell.
 - Privacy mode `./restart.sh -p` (Dec 27, 2026): keyboard road logs
-  and stores nothing (no harness log content, chat history, journal,
+  and stores nothing (no harness log content, chat history,
   music state/cache/log; context in memory only). Discord road keeps
   polling, logging, and reporting normally. Thread-local suppression;
   agent subprocess inherits BILBO_PRIVACY=1.

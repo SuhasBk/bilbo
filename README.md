@@ -28,7 +28,7 @@ core/listener.py      polls Discord + reads keyboard, one router
    ├── tasks ──────────► local Ollama model, result posted back as
    │                     BILBO_RESULT with the output file attached
    │
-   └── chat ───────────► local Ollama model with soul/memory/journal context
+   └── chat ───────────► local Ollama model with soul/memory context
 ```
 
 The design rule that matters: **the model only gets the gist; code owns
@@ -69,7 +69,7 @@ current time) is discovered at runtime.
   switch stop only the mpv Bilbo opened. `good morning` (adhoc, never
   scheduled; Suhas direct or Gandalf via Discord) also plays
   "good vibes" in mpv before the lights.
-- **Chat** — talks in Discord with a journal and memory of his own.
+- **Chat** — talks in Discord with a soul and memory of his own (no journal).
 
 ## Safety shape
 
@@ -78,7 +78,7 @@ current time) is discovered at runtime.
 - Every secret and path lives in `.env` (see `.env.example`): Discord bot
   token and webhooks, Home Assistant MCP URL, model names, base path,
   entity list. Nothing sensitive in code.
-- `journal.md`, `memory.md`, `soul.md`, chat history, and logs are
+- `memory.md`, `soul.md`, chat history, and logs are
   gitignored and never leave the machine. Backups live outside this
   folder at `/mnt/elrond/ESSD/backups/` (`BACKUPS_DIR` in `.env`).
 - Unit tests (`core/tests/test_*.py`) cover the intent and music contracts

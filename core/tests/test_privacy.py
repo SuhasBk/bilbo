@@ -31,7 +31,7 @@ src = (pathlib.Path(__file__).parent.parent / "listener.py").read_text()
 for needle in ["BILBO_PRIVACY", "_privacy_hist", "agent_env()", "set_suppressed(True)", "music.set_privacy(True)"]:
     assert needle in src, needle
 assert "if not privacy() and CHAT_HISTORY.exists()" in src
-assert 'not privacy():' in src  # journal/history write guards
+assert 'journal' not in src.lower()  # no journal: removed Jan 2, 2027 (lagged 8B model)
 restart = (pathlib.Path(__file__).parent.parent.parent / "restart.sh").read_text()
 assert "-p) KEYBOARD=1; PRIVACY=1" in restart
 print("ALL PRIVACY TESTS PASS")
