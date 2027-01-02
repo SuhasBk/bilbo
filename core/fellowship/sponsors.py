@@ -5,7 +5,8 @@ Downloads DOL LCA disclosure data (quarterly), builds config/sponsors.json:
 normalized employer -> {filings, latest_year}. Lookup returns a tier:
 proven sponsor / unknown. NEVER rejects: unknown stays PASS, Gandalf
 final call. Past sponsorship is evidence, not proof.
-Refresh manually: python3 core/fellowship/sponsors.py refresh <url>
+Refresh: python3 core/fellowship/sponsors.py refresh-latest (quarterly cron)
+         python3 core/fellowship/sponsors.py refresh <url> (manual)
 DOL files: https://www.dol.gov/agencies/eta/foreign-labor/performance
 (LCA Programs disclosure data, .xlsx). Parsing needs openpyxl if present,
 else falls back to a clear error naming the missing piece.
@@ -86,10 +87,39 @@ def refresh(url):
     tmp.unlink()
     print(f"index built: {len(index)} employers from {len(data)} filings -> {INDEX}")
 
+def latest_url_candidates(today=None):
+    """DOL FY runs Oct-Sep; disclosure file lands after quarter end.
+    Newest-first candidates for the last 4 quarters."""
+    import datetime
+    d = today or datetime.date.today()
+    fy = d.year + 1 if d.month >= 10 else d.year
+    q = ((d.month - 10) % 12) // 3 + 1
+    out = []
+    for _ in range(4):
+        out.append(f"https://www.dol.gov/media/LCA_Disclosure_Data_FY{fy}_Q{q}.xlsx")
+        q -= 1
+        if q == 0:
+            q, fy = 4, fy - 1
+    return out
+
+def refresh_latest():
+    import urllib.error
+    for url in latest_url_candidates():
+        try:
+            print(f"trying {url}")
+            refresh(url)
+            return
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+    sys.exit("no DOL disclosure file found in last 4 quarters")
+
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "refresh":
+    if len(sys.argv) == 2 and sys.argv[1] == "refresh-latest":
+        refresh_latest()
+    elif len(sys.argv) == 3 and sys.argv[1] == "refresh":
         refresh(sys.argv[2])
     elif len(sys.argv) == 3 and sys.argv[1] == "check":
         print(tier(sys.argv[2]))
     else:
-        sys.exit("usage: sponsors.py refresh <dol-xlsx-url> | check <company>")
+        sys.exit("usage: sponsors.py refresh-latest | refresh <dol-xlsx-url> | check <company>")
