@@ -9,7 +9,6 @@ state/state.json
 state/watchdog-state.json
 logs/
 tasks/
-backups/
 *.tar.gz
 *.log
 __pycache__/

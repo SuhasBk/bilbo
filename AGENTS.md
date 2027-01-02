@@ -28,7 +28,6 @@ identity/          soul.md, memory.md, journal.md, brief.md (private, gitignored
 state/             runtime state JSON, sockets, caches (gitignored)
 logs/              harness.log, mpv.log (gitignored)
 tasks/             task inbox/done files (gitignored)
-backups/           encrypted backups (gitignored)
 ```
 
 Rules that follow from the structure:
@@ -36,12 +35,15 @@ Rules that follow from the structure:
 - New code goes in its domain folder under `core/` (home/fellowship/music/
   system/shared), with a `test_<domain>.py` in `core/tests/`. No loose scripts at root, no new top-level folders without
   Suhas's explicit say-so.
-- Runtime files only ever land in `state/`, `logs/`, `tasks/`, `backups/`,
+- Runtime files only ever land in `state/`, `logs/`, `tasks/`,
   or `identity/` — and every new runtime path is added to `.gitignore` in
   the same change that creates it.
 - `core/listener.py` is the only entrypoint and the only router. Domains
   (home, music, health, backup) expose plain functions/tools; the listener
   decides who may trigger them.
+- Backups live OUTSIDE this folder at `/mnt/elrond/ESSD/backups/`
+  (`gandalf/`, `bilbo/`; `BACKUPS_DIR` in `.env` overrides). A backup
+  inside the tree it protects dies with the tree (Jan 2, 2027).
 - Config and secrets live in `.env` only. Every new key is added to
   `.env.example` (name only) in the same change. No hardcoded paths,
   tokens, entity IDs, or model names in code.

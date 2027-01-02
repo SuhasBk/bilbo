@@ -78,8 +78,9 @@ current time) is discovered at runtime.
 - Every secret and path lives in `.env` (see `.env.example`): Discord bot
   token and webhooks, Home Assistant MCP URL, model names, base path,
   entity list. Nothing sensitive in code.
-- `journal.md`, `memory.md`, `soul.md`, chat history, logs, and backups
-  are gitignored and never leave the machine.
+- `journal.md`, `memory.md`, `soul.md`, chat history, and logs are
+  gitignored and never leave the machine. Backups live outside this
+  folder at `/mnt/elrond/ESSD/backups/` (`BACKUPS_DIR` in `.env`).
 - Unit tests (`core/tests/test_*.py`) cover the intent and music contracts
   and run before every push and every restart.
 

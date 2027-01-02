@@ -121,7 +121,9 @@ def rotate_backups(files, keep=KEEP_BACKUPS):
     return deleted
 
 def verify_backup():
-    d = (BASE / "backups/gandalf")
+    # Backups live OUTSIDE the agents folder (Suhas, Jan 2 2027):
+    # a backup inside the tree it protects dies with the tree.
+    d = pathlib.Path(cfg.get("BACKUPS_DIR", "/mnt/elrond/ESSD/backups")) / "gandalf"
     files = sorted(d.glob("gandalf-backup-*.tar.gz.age"))
     if not files:
         post("backup-verify", "No Gandalf backup found on ESSD.\n")
