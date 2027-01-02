@@ -136,7 +136,10 @@ def fetch_jd(job):
     """Full JD text from the official ATS endpoint. '' if unavailable."""
     try:
         if job["ats"] == "greenhouse":
-            jid = job["url"].rstrip("/").split("/")[-1].split("?")[0]
+            # Custom career sites hide the id in ?gh_jid= (Databricks, Dropbox);
+            # plain boards put it as the last path segment.
+            m = re.search(r"[?&]gh_jid=(\d+)", job["url"])
+            jid = m.group(1) if m else job["url"].rstrip("/").split("/")[-1].split("?")[0]
             data = get(f"https://boards-api.greenhouse.io/v1/boards/{job['company']}/jobs/{jid}")
             return strip_html(data.get("content", ""))[:2500]
         if job["ats"] == "lever":

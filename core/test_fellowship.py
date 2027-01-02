@@ -5,6 +5,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from fellowship import keep, salary_floor_ok, parse_date, PROMPT
+import re as _re
 
 NOW = datetime(2027, 1, 2, tzinfo=timezone.utc)
 FRESH = NOW - timedelta(hours=10)
@@ -37,6 +38,14 @@ cases = [
     # prompt contract
     ("Quote the exact sentence" in PROMPT, True),
     ("Absence of sponsorship mention is a PASS" in PROMPT, True),
+]
+# gh_jid parsing: custom career URL and plain board URL
+def _jid(url):
+    m = _re.search(r"[?&]gh_jid=(\d+)", url)
+    return m.group(1) if m else url.rstrip("/").split("/")[-1].split("?")[0]
+cases += [
+    (_jid("https://databricks.com/company/careers/open-positions/job?gh_jid=8829053002"), "8829053002"),
+    (_jid("https://boards.greenhouse.io/klaviyo/jobs/1234567"), "1234567"),
 ]
 failed = [i for i, (got, want) in enumerate(cases) if got != want]
 if failed:
