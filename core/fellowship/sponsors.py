@@ -65,7 +65,7 @@ def refresh(url):
         sys.exit("openpyxl missing on Rivendell: pip install --user openpyxl")
     tmp = BASE / "state/lca-download.xlsx"
     tmp.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "bilbo-sponsors/1.0"})
+    req = urllib.request.Request(url, )
     with urllib.request.urlopen(req, timeout=600) as r:
         tmp.write_bytes(r.read())
     wb = openpyxl.load_workbook(tmp, read_only=True, data_only=True)
