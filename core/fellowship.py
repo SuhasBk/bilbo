@@ -138,7 +138,7 @@ def fetch_jd(job):
         if job["ats"] == "greenhouse":
             jid = job["url"].rstrip("/").split("/")[-1].split("?")[0]
             data = get(f"https://boards-api.greenhouse.io/v1/boards/{job['company']}/jobs/{jid}")
-            return strip_html(data.get("content", ""))[:6000]
+            return strip_html(data.get("content", ""))[:2500]
         if job["ats"] == "lever":
             for j in get(f"https://api.lever.co/v0/postings/{job['company']}?mode=json"):
                 if j.get("hostedUrl") == job["url"]:
@@ -146,11 +146,11 @@ def fetch_jd(job):
                     for l in j.get("lists", []):
                         parts.append(l.get("text", "") + " " + strip_html(l.get("content", "")))
                     parts.append(j.get("additionalPlain", ""))
-                    return " ".join(parts)[:6000]
+                    return " ".join(parts)[:2500]
         if job["ats"] == "ashby":
             for j in get(f"https://api.ashbyhq.com/posting-api/job-board/{job['company']}").get("jobs", []):
                 if j.get("jobUrl") == job["url"]:
-                    return strip_html(j.get("descriptionHtml", ""))[:6000]
+                    return strip_html(j.get("descriptionHtml", ""))[:2500]
     except Exception:
         return ""
     return ""
@@ -174,15 +174,21 @@ Nothing else. No explanations.
 POSTINGS:
 """
 
+BATCH = 4  # postings per Bilbo task: llama3.1:8b context is small; keep each task ~2.5k tokens
+
 def build_bilbo_task(shortlist_path, state_dir=STATE):
+    """One task file per batch of BATCH postings. Returns (files, total)."""
     jobs = [json.loads(l) for l in Path(shortlist_path).read_text().splitlines() if l.strip()]
-    blocks = []
-    for i, job in enumerate(jobs, 1):
-        jd = job.get("jd") or fetch_jd(job)
-        blocks.append(f"--- POSTING {i}: {job['company']} | {job['title']} | {job['location']} | {job['url']}\n{jd or '[JD text unavailable]'}")
-    out = state_dir / f"bilbo-task-{Path(shortlist_path).stem.replace('shortlist-', '')}.txt"
-    out.write_text(PROMPT + "\n\n".join(blocks))
-    return out, len(jobs)
+    files = []
+    for start in range(0, len(jobs), BATCH):
+        blocks = []
+        for i, job in enumerate(jobs[start:start + BATCH], 1):
+            jd = job.get("jd") or fetch_jd(job)
+            blocks.append(f"--- POSTING {start + i}: {job['company']} | {job['title']} | {job['location']} | {job['url']}\n{jd or '[JD text unavailable]'}")
+        out = state_dir / f"bilbo-task-{Path(shortlist_path).stem.replace('shortlist-', '')}-{start // BATCH + 1}.txt"
+        out.write_text(PROMPT + "\n\n".join(blocks))
+        files.append(out)
+    return files, len(jobs)
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "scan"
@@ -195,7 +201,9 @@ if __name__ == "__main__":
             print("board errors:", ", ".join(errors))
     elif cmd == "task":
         shortlist = Path(sys.argv[2]) if len(sys.argv) > 2 else max(STATE.glob("shortlist-*.jsonl"))
-        out, n = build_bilbo_task(shortlist)
-        print(f"{n} postings -> {out} ({out.stat().st_size} bytes)")
+        files, n = build_bilbo_task(shortlist)
+        print(f"{n} postings -> {len(files)} task files")
+        for f in files:
+            print(f"  {f} ({f.stat().st_size} bytes)")
     else:
         sys.exit(f"unknown command: {cmd}")
