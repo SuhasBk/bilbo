@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Review incoming diff, pull, run unit tests, restart listener. Rivendell.
+# Review incoming commits (stat), pull, run unit tests, restart listener.
 # Git is a road into Rivendell: Gandalf writes, Suhas runs. New commits
-# are shown as a diff and need Suhas's explicit yes before anything runs.
+# are shown as a stat summary and need Suhas's explicit yes before anything runs.
 #   ./restart.sh      Discord only (default)
 #   ./restart.sh -p   privacy keyboard in the listener tmux pane:
 #                     keyboard road logs/stores nothing; Discord road
@@ -20,12 +20,12 @@ git fetch origin
 if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
   echo "=== incoming commits ==="
   git --no-pager log --oneline HEAD..origin/main
-  echo "=== diff (what will run on Rivendell) ==="
-  git --no-pager diff HEAD..origin/main
+  echo "=== files changing (what will run on Rivendell) ==="
+  git --no-pager diff --stat HEAD..origin/main
   if [ ! -t 0 ]; then
     echo "refusing: new code needs Suhas's review in a terminal" >&2; exit 1
   fi
-  printf 'Deploy this diff? [y/N] '
+  printf 'Deploy? [y/N] '
   read -r answer
   case "$answer" in
     y|Y|yes|YES) ;;

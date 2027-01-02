@@ -21,7 +21,7 @@ core/              all code, and only code, split by domain (Jan 2, 2027)
   home/            bilbo_agent.py (intents, normalize(), HA MCP), bilbo_mcp.py, discover_entities.py
   fellowship/      fellowship.py zero-token ATS scanner + Bilbo prose filter + daily chain
   music/           music.py adhoc music: search, pick, mpv play/stop
-  system/          watchdog.py health/backup, speaker_ping.sh (cron on Rivendell)
+  system/          watchdog.py health/backup, backup_identity.py daily identity snapshot, speaker_ping.sh (cron on Rivendell)
   shared/          hlog.py colored harness log, keyboard.py privacy keyboard
   tests/           test_*.py unit tests
 identity/          soul.md, memory.md (private, gitignored; no journal — removed Jan 2, 2027, it lagged the 8B model)

@@ -110,6 +110,7 @@ current time) is discovered at runtime.
 | `core/tests/test_music.py` | Unit tests for music triggers/pick/stop |
 | `AGENTS.md` | Structure and behavior rules for anyone changing Bilbo |
 | `core/system/watchdog.py` | Health checks, backup verification, breach alerts |
+| `core/system/backup_identity.py` | Daily age-encrypted identity snapshot to ESSD backups |
 | `core/home/discover_entities.py` | Helper to find HA entity IDs |
 | `rivendell-boot.sh` | Idempotent boot script |
 | `.env.example` | Every config key, no values |
