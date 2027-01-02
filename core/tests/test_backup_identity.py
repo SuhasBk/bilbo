@@ -6,7 +6,7 @@ _stub = pathlib.Path(tempfile.mkdtemp())
 (_stub / ".env").write_text("result_webhook=https://example.invalid/hook\n")
 os.environ["BILBO_HOME"] = str(_stub)
 
-from backup_identity import build_tar, rotate, MEMBERS
+from backup_identity import build_tar, rotate, redact, MEMBERS
 
 base = pathlib.Path(tempfile.mkdtemp())
 for rel in MEMBERS:
@@ -23,4 +23,6 @@ for i in range(9):
     f = d / f"bilbo-identity-2027010{i}.tar.gz.age"; f.write_bytes(b"x"); files.append(f)
 deleted = rotate(files, keep=7)
 assert len(deleted) == 2 and files[-1].exists() and not files[0].exists()
+assert "AGE-SECRET" not in redact("error: AGE-SECRET-KEY-1QQQQQQQQQ bad").upper()
+assert "age1pq1" not in redact("malformed recipient age1pq1" + "x" * 100)
 print("ALL BACKUP IDENTITY TESTS PASS")

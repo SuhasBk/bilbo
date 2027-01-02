@@ -9,7 +9,7 @@ alone (Bitwarden). .env included at Suhas's word (Jan 2, 2027) — safe
 because the bundle is encrypted. Cron daily; posts result to Palantir.
 Restore: age -d -i <key> bundle | tar -xz -C <bilbo folder>.
 """
-import datetime, hashlib, io, json, os, pathlib, subprocess, sys, tarfile, urllib.request
+import datetime, hashlib, io, json, os, pathlib, re, subprocess, sys, tarfile, urllib.request
 
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent))
 KEEP = 7
@@ -42,7 +42,16 @@ def rotate(files, keep=KEEP):
         f.unlink(); deleted.append(f.name)
     return deleted
 
+def redact(text):
+    """Scrub key material before anything leaves Rivendell (Jan 2, 2027:
+    age echoes a rejected recipient; a secret key pasted by mistake must
+    never ride an error report to Discord)."""
+    text = re.sub(r"AGE-SECRET-KEY-[A-Za-z0-9-]+", "[redacted-secret-key]", text, flags=re.I)
+    text = re.sub(r"age1[a-z0-9]{50,}", "[redacted-recipient]", text)
+    return text
+
 def post(cfg, text):
+    text = redact(text)
     boundary = "identitybackupboundary"
     payload = json.dumps({"content": "BILBO_RESULT backup-identity report"})
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
@@ -58,6 +67,9 @@ def post(cfg, text):
 def main():
     cfg = load_env()
     recipient = cfg.get("BACKUP_AGE_RECIPIENT", "")
+    if "SECRET" in recipient.upper() or (recipient and not recipient.startswith("age1")):
+        post(cfg, "Identity backup FAILED: BACKUP_AGE_RECIPIENT is not a public age recipient. Value not echoed.\n")
+        return 1
     if not recipient:
         post(cfg, "Identity backup FAILED: BACKUP_AGE_RECIPIENT missing from .env\n")
         return 1
