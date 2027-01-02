@@ -4,7 +4,7 @@ Posts BILBO_RESULT watchdog via Discord webhook only on breach/change.
 Also: --verify-backup checksums Gandalf archives, rotates to newest 2, reports.
 """
 import json, os, pathlib, re, subprocess, sys, time, urllib.request, hashlib
-BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent.parent))
+BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent))
 
 CFG = None
 STATE = (BASE / "state/watchdog-state.json")

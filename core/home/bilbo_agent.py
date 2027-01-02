@@ -3,7 +3,7 @@
 import json, os, pathlib, sys, time, urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "shared"))
 from hlog import hlog
-BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent.parent))
+BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent))
 
 env = {}
 _env_file = BASE / ".env"

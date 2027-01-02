@@ -9,7 +9,7 @@ External tools run as argv lists with allowlisted inputs, never a shell.
 import json, os, pathlib, re, shutil, signal, socket, subprocess, threading, time
 import urllib.parse
 
-BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent.parent))
+BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent))
 STATE_FILE = BASE / "state/music.json"
 CACHE_FILE = BASE / "state/music-cache.json"
 SOCKET_FILE = BASE / "state/mpv.sock"

@@ -6,7 +6,7 @@ BILBO_LOG_COLOR=0 to disable colors (tags remain, grep-friendly).
 """
 import os, pathlib, threading, time
 
-BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent.parent))
+BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent))
 LOG = BASE / "logs" / "harness.log"
 
 COLORS = {

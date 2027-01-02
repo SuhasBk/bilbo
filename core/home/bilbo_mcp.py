@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bilbo MCP server: tools Bilbo calls. HA stays separate."""
 import json, subprocess, sys, pathlib
-BASE = pathlib.Path(__file__).resolve().parent.parent.parent.parent
+BASE = pathlib.Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(BASE / "core" / "music"))
 import music
 

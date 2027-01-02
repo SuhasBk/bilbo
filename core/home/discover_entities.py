@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One-time discovery: ha_search broad terms -> entities.txt"""
 import json, os, pathlib, urllib.request
-BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent.parent))
+BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent))
 BASE = BASE
 env = {}
 for line in (BASE / ".env").read_text().splitlines():
