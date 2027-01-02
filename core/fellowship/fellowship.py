@@ -17,6 +17,15 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent.parent
 STATE = BASE / "state" / "fellowship"
+sys.path.insert(0, str(BASE / "core" / "shared"))
+from hlog import hlog
+
+def log(msg):
+    """Every step logged (Suhas, Jan 2, 2027) into logs/harness.log under
+    [FELLOWSHIP], same file as everything else Bilbo does. Watch live:
+    tail -f logs/harness.log. Never silent, never dark."""
+    print(msg, flush=True)
+    hlog(msg, cat="FELLOWSHIP")
 
 # career-ops structure: policy lives in config, never hardcoded here.
 # config/profile.yaml is Suhas's live criteria (gitignored; copy from
@@ -156,8 +165,12 @@ def scan(state_dir=STATE):
     seen_path = state_dir / "seen.json"
     seen = set(json.loads(seen_path.read_text())) if seen_path.exists() else set()
     fresh, errors, seen_keys = [], [], set()
+    total_boards = sum(len(v) for v in COMPANIES.values())
+    log(f"scan start: {total_boards} boards, {len(seen)} seen URLs")
+    done_boards = 0
     for ats, slugs in COMPANIES.items():
         for slug in slugs:
+            done_boards += 1
             try:
                 for job in SCANNERS[ats](slug):
                     key = (job["company"], job["title"].lower())
@@ -167,6 +180,10 @@ def scan(state_dir=STATE):
                         seen.add(job["url"])
             except Exception as e:
                 errors.append(f"{ats}/{slug}: {type(e).__name__}")
+                log(f"board error {done_boards}/{total_boards}: {ats}/{slug} {type(e).__name__}")
+    log(f"scan done: {len(fresh)} fresh, {len(errors)} board errors")
+    for job in fresh:
+        log(f"  fresh: {job['company']} | {job['title']} | {job['location']}")
     seen_path.write_text(json.dumps(sorted(seen)))
     out_path = state_dir / f"shortlist-{datetime.now(timezone.utc):%Y-%m-%d}.jsonl"
     with out_path.open("a") as f:
@@ -301,11 +318,14 @@ def daily(model="llama3.1:8b"):
     Weekdays 9 AM on Rivendell. Empty day reports 'no jobs'. No silence."""
     STATE.mkdir(parents=True, exist_ok=True)
     date_str = f"{datetime.now(timezone.utc):%Y-%m-%d}"
+    log(f"daily run start {date_str}, model {model}")
     fresh, errors, shortlist_path = scan()
     verdicts_path = STATE / f"verdicts-{date_str}.md"
     if not fresh:
         verdicts_path.write_text(f"# Fellowship {date_str}\n\nNo new jobs. Scanner checked {sum(len(v) for v in COMPANIES.values())} boards, {len(errors)} errors.\n")
+        log("empty day: posting 'no jobs' verdicts")
         post_verdicts(date_str, verdicts_path, "no jobs")
+        log("daily run done")
         return verdicts_path
     jobs = [json.loads(l) for l in Path(shortlist_path).read_text().splitlines() if l.strip()]
     n = len(fresh)
@@ -316,8 +336,10 @@ def daily(model="llama3.1:8b"):
         index = sponsors.load_index()
     except Exception:
         index = {}
+    log(f"gating {n} postings: JD fetch + level gate + sponsor tier (index: {len(index)} employers)")
     for job in todays:
         job["jd"] = job.get("jd") or fetch_jd(job)
+        log(f"  JD {job['company']} | {job['title']}: {len(job['jd'])} chars")
         job["gate"] = jd_level_gate(job["jd"])
         t, filings, yr = sponsors.tier(job["company"], index) if index else ("unknown", 0, None)
         job["sponsor"] = f"proven ({filings} filings, latest {yr})" if t == "proven" else "unknown"
@@ -325,6 +347,11 @@ def daily(model="llama3.1:8b"):
             job["gate"] = "sponsor unknown and sponsor_unknown_passes=false"
     survivors = [j for j in todays if not j["gate"]]
     gated = [j for j in todays if j["gate"]]
+    for job in gated:
+        log(f"  gated: {job['company']} | {job['title']} | {job['gate']}")
+    for job in survivors:
+        log(f"  survivor: {job['company']} | {job['title']} | sponsor {job['sponsor']}")
+    log(f"gate done: {len(survivors)} survivors, {len(gated)} gated")
     surv_path = STATE / f"shortlist-{date_str}-survivors.jsonl"
     surv_path.write_text("\n".join(json.dumps(j) for j in survivors) + ("\n" if survivors else ""))
     files, _ = build_bilbo_task(surv_path) if survivors else ([], 0)
@@ -339,20 +366,26 @@ def daily(model="llama3.1:8b"):
             lines.append(f"- {job['company']} | {job['title']} | {job['gate']} | {job['url']}")
     lines += ["", "## Bilbo verdicts", ""]
     all_verdicts = []
-    for f in files:
+    log(f"Bilbo judging: {len(files)} batch(es) of up to {BATCH}")
+    for bi, f in enumerate(files, 1):
+        log(f"  batch {bi}/{len(files)} -> Bilbo ({f.name}, {f.stat().st_size} bytes)")
         out = subprocess.run(["ollama", "run", "--keepalive", "8760h", model],
                              input=f.read_text(), capture_output=True, text=True, timeout=1800)
         text = out.stdout if out.returncode == 0 else f"ERROR rc={out.returncode}\n{out.stderr}"
+        log(f"  batch {bi} done: rc={out.returncode}, {len(text)} chars")
         all_verdicts.append(text.strip())
     verdict_text = "\n".join(all_verdicts)
     lines.append(verdict_text)
     audit = audit_rejects(verdict_text, jobs_with_jd)
+    log(f"quote audit: {len(audit)} reject(s) checked, {sum(1 for _, ok, _ in audit if not ok)} overturned")
     if audit:
         lines += ["", "## Quote audit (deterministic)", ""]
         for num, ok, quote in audit:
             lines.append(f"- posting {num}: {'quote verified' if ok else 'QUOTE NOT FOUND - reject overturned'}: \"{quote}\"")
     verdicts_path.write_text("\n".join(lines) + "\n")
+    log(f"posting verdicts to Palantir: {len(survivors)} judged, {len(gated)} gated")
     post_verdicts(date_str, verdicts_path, f"{len(survivors)} judged, {len(gated)} gated")
+    log("daily run done")
     return verdicts_path
 
 if __name__ == "__main__":

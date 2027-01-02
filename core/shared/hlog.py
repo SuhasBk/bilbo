@@ -21,6 +21,7 @@ COLORS = {
     "TASK": "96",         # bright cyan: gandalf tasks
     "SYSTEM": "37",       # white: startup, polling, lifecycle
     "ERROR": "31",        # red: failures
+    "FELLOWSHIP": "93",   # bright yellow: job scanner steps
 }
 RESET = "\033[0m"
 
