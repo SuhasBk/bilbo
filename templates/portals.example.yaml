@@ -1,0 +1,4 @@
+# Copy shape into config/portals.yaml; enabled: false parks a board.
+companies:
+  - {name: exampleco, ats: greenhouse, slug: exampleco, enabled: true}
+  - {name: otherco, ats: ashby, slug: otherco, enabled: false}

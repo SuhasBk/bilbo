@@ -13,9 +13,9 @@ README.md          what Bilbo is and how to run him
 .gitignore         runtime/private paths that never leave Rivendell
 restart.sh         review diff, pull, test, restart listener (Rivendell)
 rivendell-boot.sh  boot-time bring-up
-config/            profile.example.json (template); profile.json live criteria, gitignored
-config/portals.json  Fellowship companies to scan (name/ats/slug/enabled)
-templates/         portals.example.json
+config/            profile.example.yaml (template); profile.yaml live criteria, gitignored
+config/portals.yaml  Fellowship companies to scan (name/ats/slug/enabled)
+templates/         portals.example.yaml
 core/              all code, and only code, split by domain (Jan 2, 2027)
   listener.py      single entrypoint: Discord polling and routing
   home/            bilbo_agent.py (intents, normalize(), HA MCP), bilbo_mcp.py, discover_entities.py

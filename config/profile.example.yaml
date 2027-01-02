@@ -1,0 +1,39 @@
+# Fellowship single control panel. Every rule lives here; code has no
+# policy defaults. Missing key = run fails loud. Copy to profile.yaml
+# (gitignored) and tune there.
+
+target_roles: [cloud, platform, infrastructure, devops, backend]
+
+# JD demanding this many years or more = above level, rejected before Bilbo
+max_years_required: 8
+
+# true = unknown-tier sponsors pass to Gandalf; false = gated out
+sponsor_unknown_passes: true
+
+# reject only when entire stated range is below this; unlisted passes
+salary_floor: 110000
+
+# first_published within this many hours (48 original; Suhas runs 168)
+freshness_hours: 48
+
+# TOP cap per day, never padded
+max_finalists: 10
+
+# postings per Bilbo task; his context is small
+batch_size: 4
+
+sponsorship_required: true
+
+patterns:
+  # JD phrases meaning below senior; mechanical reject
+  below_senior: '\b(new grads?|early[- ]career|entry[- ]level|recent graduates?)\b'
+  # title must contain a seniority marker
+  title_ok: '\b(senior|staff|principal|lead)\b'
+  # title must also match a domain
+  title_domain: '(cloud|platform|infrastructure|devops|sre|site reliability|backend|back-end|software engineer|systems engineer|distributed)'
+  # any match kills the posting, incl. policy/legal tracks
+  title_bad: '(intern|junior|associate|manager|director|vp |head of|sales|marketing|recruit|designer|product manager|data scientist|analyst|support|qa |test engineer|mobile|ios|android|frontend|front-end|full.?stack|policy|legal|regulatory|compliance)'
+  # location must look US (or remote)
+  us: '(united states|usa|remote.*us|us remote|, (AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b|new york|san francisco|seattle|austin|boston|chicago|denver|atlanta|dallas|los angeles|san jose|sunnyvale|mountain view|palo alto|redmond|bellevue|portland|phoenix|houston|miami|washington)'
+  # non-US location with no US signal = reject
+  non_us: '(india|bangalore|bengaluru|hyderabad|pune|canada|toronto|vancouver|london|united kingdom|ireland|dublin|germany|berlin|france|paris|netherlands|amsterdam|singapore|australia|sydney|japan|tokyo|brazil|mexico|poland|romania|ukraine|israel|tel aviv|spain|madrid|portugal|lisbon|italy|sweden|stockholm|norway|denmark|finland|switzerland|zurich|austria|vienna|czech|prague|hungary|budapest|greece|turkey|egypt|nigeria|kenya|south africa|argentina|chile|colombia|peru|philippines|vietnam|indonesia|malaysia|thailand|korea|seoul|taiwan|hong kong|china|beijing|shanghai)'

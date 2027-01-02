@@ -103,7 +103,7 @@ current time) is discovered at runtime.
 | `core/listener.py` | Discord polling, routing, chat, task runner |
 | `core/home/bilbo_agent.py` | Home-command intents, `normalize()`, HA MCP calls |
 | `core/music/music.py` | Adhoc music: playlist search/pick, mpv play/stop |
-| `core/fellowship/fellowship.py` | Zero-token ATS job scanner (Greenhouse/Lever/Ashby) + Bilbo prose-filter task builder; policy in `config/profile.json` (gitignored, copy from `config/profile.example.json`), companies in `config/portals.json`, state in `state/fellowship/` |
+| `core/fellowship/fellowship.py` | Zero-token ATS job scanner (Greenhouse/Lever/Ashby) + Bilbo prose-filter task builder; policy in `config/profile.yaml` (gitignored, copy from `config/profile.example.yaml`), companies in `config/portals.yaml`, state in `state/fellowship/` |
 | `core/shared/hlog.py` | Colored categorized harness log: INPUT/THINK/MCP-CALL/MCP-DISCOVER/HA-RESULT/DELAY/OUTPUT/MUSIC/TASK/SYSTEM/ERROR (`BILBO_LOG_COLOR=0` or `NO_COLOR` disables color) |
 | `core/home/bilbo_mcp.py` | Tools Bilbo calls (health, backup, music) |
 | `core/tests/test_normalize.py` | Unit tests for the intent contract |

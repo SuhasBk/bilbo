@@ -14,7 +14,7 @@ import datetime, hashlib, io, json, os, pathlib, re, subprocess, sys, tarfile, u
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent.parent))
 KEEP = 7
 MEMBERS = ["identity/soul.md", "identity/memory.md", "state/entities.txt",
-           "config/profile.json", ".env"]
+           "config/profile.yaml", ".env"]
 
 def load_env():
     env = {}

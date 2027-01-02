@@ -19,27 +19,34 @@ BASE = Path(__file__).resolve().parent.parent.parent
 STATE = BASE / "state" / "fellowship"
 
 # career-ops structure: policy lives in config, never hardcoded here.
-# config/profile.json is Suhas's live criteria (gitignored; copy from
-# config/profile.example.json). config/portals.json lists companies.
+# config/profile.yaml is Suhas's live criteria (gitignored; copy from
+# config/profile.example.yaml). config/portals.yaml lists companies.
 def _load_json(path, fallback):
     try:
         return json.loads(path.read_text())
     except Exception:
         return fallback
 
-PROFILE = _load_json(BASE / "config" / "profile.json",
-                     _load_json(BASE / "config" / "profile.example.json", {}))
-_portals = _load_json(BASE / "config" / "portals.json", {"companies": []}).get("companies", [])
+def _load_yaml(path, fallback):
+    try:
+        import yaml
+        return yaml.safe_load(path.read_text()) or fallback
+    except Exception:
+        return fallback
+
+PROFILE = _load_yaml(BASE / "config" / "profile.yaml",
+                     _load_yaml(BASE / "config" / "profile.example.yaml", {}))
+_portals = _load_yaml(BASE / "config" / "portals.yaml", {"companies": []}).get("companies", [])
 COMPANIES = {}
 for _c in _portals:
     if _c.get("enabled", True):
         COMPANIES.setdefault(_c["ats"], []).append(_c["slug"])
 
-# Single control panel: config/profile.json. No policy defaults in code;
+# Single control panel: config/profile.yaml. No policy defaults in code;
 # a missing key fails loudly instead of silently using a baked-in rule.
 def _req(key):
     if key not in PROFILE:
-        raise RuntimeError(f"config/profile.json missing required key: {key}")
+        raise RuntimeError(f"config/profile.yaml missing required key: {key}")
     return PROFILE[key]
 
 SALARY_FLOOR = _req("salary_floor")
@@ -51,7 +58,7 @@ SPONSOR_UNKNOWN_PASSES = _req("sponsor_unknown_passes")
 _PAT = _req("patterns")
 def _pat(key):
     if key not in _PAT:
-        raise RuntimeError(f"config/profile.json patterns missing: {key}")
+        raise RuntimeError(f"config/profile.yaml patterns missing: {key}")
     return re.compile(_PAT[key], re.I)
 TITLE_OK = _pat("title_ok")
 TITLE_DOMAIN = _pat("title_domain")
