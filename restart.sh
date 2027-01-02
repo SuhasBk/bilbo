@@ -35,8 +35,8 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
 else
   echo "no new commits; restarting current code"
 fi
-python3 core/test_normalize.py
-python3 core/test_music.py && python3 core/test_keyboard.py && python3 core/test_hlog.py && python3 core/test_listener.py && python3 core/test_privacy.py
+python3 core/tests/test_normalize.py
+python3 core/tests/test_music.py && python3 core/tests/test_keyboard.py && python3 core/tests/test_hlog.py && python3 core/tests/test_listener.py && python3 core/tests/test_privacy.py
 tmux kill-session -t bilbo-bridge 2>/dev/null || true
 tmux new-session -d -s bilbo-bridge "cd $PWD && BILBO_KEYBOARD=$KEYBOARD BILBO_PRIVACY=$PRIVACY python3 core/listener.py >> logs/harness.log 2>&1"
 mkdir -p state && git rev-parse HEAD > state/deployed-sha

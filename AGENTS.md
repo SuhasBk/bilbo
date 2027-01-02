@@ -16,17 +16,14 @@ rivendell-boot.sh  boot-time bring-up
 config/            profile.example.json (template); profile.json live criteria, gitignored
 config/portals.json  Fellowship companies to scan (name/ats/slug/enabled)
 templates/         portals.example.json
-core/              all code, and only code
+core/              all code, and only code, split by domain (Jan 2, 2027)
   listener.py      single entrypoint: Discord polling and routing
-  bilbo_agent.py   home-command intents, normalize(), HA MCP calls
-  bilbo_mcp.py     tools Bilbo calls (HA stays a separate MCP)
-  music.py         adhoc music: search, pick, mpv play/stop
-  fellowship.py    zero-token ATS job scanner + Bilbo prose-filter task builder
-  hlog.py          colored categorized harness log (shared by listener + agent)
-  watchdog.py      health checks, backup verification
-  discover_entities.py  helper to find HA entity IDs
-  speaker_ping.sh  speaker keep-alive ping (cron on Rivendell)
-  test_*.py        unit tests, next to the code they cover
+  home/            bilbo_agent.py (intents, normalize(), HA MCP), bilbo_mcp.py, discover_entities.py
+  fellowship/      fellowship.py zero-token ATS scanner + Bilbo prose filter + daily chain
+  music/           music.py adhoc music: search, pick, mpv play/stop
+  system/          watchdog.py health/backup, speaker_ping.sh (cron on Rivendell)
+  shared/          hlog.py colored harness log, keyboard.py privacy keyboard
+  tests/           test_*.py unit tests
 identity/          soul.md, memory.md, journal.md, brief.md (private, gitignored)
 state/             runtime state JSON, sockets, caches (gitignored)
 logs/              harness.log, mpv.log (gitignored)
@@ -36,8 +33,8 @@ backups/           encrypted backups (gitignored)
 
 Rules that follow from the structure:
 
-- New code goes in `core/`, one module per domain, with a `test_<domain>.py`
-  beside it. No loose scripts at root, no new top-level folders without
+- New code goes in its domain folder under `core/` (home/fellowship/music/
+  system/shared), with a `test_<domain>.py` in `core/tests/`. No loose scripts at root, no new top-level folders without
   Suhas's explicit say-so.
 - Runtime files only ever land in `state/`, `logs/`, `tasks/`, `backups/`,
   or `identity/` — and every new runtime path is added to `.gitignore` in
@@ -128,7 +125,7 @@ Rules that follow from the structure:
   Kept: no notes/definitions through the home channel (it executes),
   kill-switch-nuke confirmation, scene exactness.**
 - Fellowship daily chain (Jan 2, 2027): cron on Rivendell weekdays 9 AM
-  runs `core/fellowship.py daily` (scan -> Bilbo judges -> quote audit ->
+  runs `core/fellowship/fellowship.py daily` (scan -> Bilbo judges -> quote audit ->
   verdicts posted to Palantir; empty day reports "no jobs", no silence).
   `GANDALF_FELLOWSHIP` spell is break-glass only: Gandalf casts it only
   when Suhas explicitly says so. Normally Bilbo starts by cron alone.

@@ -12,7 +12,8 @@ See AGENTS.md for the structure and behavior contracts.
 """
 import json, os, re, subprocess, sys, threading, time, urllib.request, urllib.error, pathlib, datetime
 BASE = pathlib.Path(os.environ.get("BILBO_HOME", pathlib.Path(__file__).resolve().parent.parent))
-sys.path.insert(0, str(BASE / "core"))
+for _d in ("shared", "music", "home", "fellowship", "system"):
+    sys.path.insert(0, str(BASE / "core" / _d))
 import keyboard, music
 import hlog as hlog_mod
 from hlog import hlog, LOG as HLOG
@@ -86,7 +87,7 @@ def poll():
             else:
                 handle_music("play", payload, m["id"], "gandalf")
         elif content.startswith("GANDALF_VERIFY_BACKUP"):
-            subprocess.run(["python3", str((BASE / "core/watchdog.py")), "--verify-backup"], timeout=300)
+            subprocess.run(["python3", str((BASE / "core/system/watchdog.py")), "--verify-backup"], timeout=300)
             hlog("backup verify run", flush=True, cat="TASK")
         elif content.startswith("GANDALF_HOME"):
             home_req = content[len("GANDALF_HOME"):].strip()
@@ -96,7 +97,7 @@ def poll():
                 continue
             if "kill switch" in home_req.lower():
                 handle_chat(home_req, m["id"]); continue
-            out = subprocess.run(["python3", str((BASE / "core/bilbo_agent.py"))],
+            out = subprocess.run(["python3", str((BASE / "core/home/bilbo_agent.py"))],
                                  input=home_req, capture_output=True, text=True, timeout=300)
             if out.stdout.strip() != "done":
                 DONE.mkdir(parents=True, exist_ok=True)
@@ -180,7 +181,7 @@ def handle_fellowship():
     def run():
         try:
             hlog("fellowship daily started by spell", flush=True, cat="TASK")
-            out = subprocess.run(["python3", str(BASE / "core/fellowship.py"), "daily"],
+            out = subprocess.run(["python3", str(BASE / "core/fellowship/fellowship.py"), "daily"],
                                  capture_output=True, text=True, timeout=3600)
             if out.returncode != 0:
                 DONE.mkdir(parents=True, exist_ok=True)
@@ -321,7 +322,7 @@ def handle_music(action, payload, msg_id=None, source=""):
 def run_scene(text, msg_id=None):
     react(msg_id, "\U0001f440")
     log_start = HLOG.stat().st_size if HLOG.exists() else 0
-    out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")], input=text, capture_output=True, text=True, timeout=300, env=agent_env())
+    out = subprocess.run(["python3", str(BASE / "core/home/bilbo_agent.py")], input=text, capture_output=True, text=True, timeout=300, env=agent_env())
     hlog(f"scene {text[:60]!r} -> {out.stdout.strip()!r}", cat="OUTPUT")
     react(msg_id, "\u2705" if out.stdout.strip() == "done" else "\u274c")
     post_log_slice(log_start)
@@ -370,7 +371,7 @@ def handle_chat(text, msg_id=None, source="suhas-direct"):
     if any(w in low for w in HOME_WORDS):
         react(msg_id, "👀")
         log_start = HLOG.stat().st_size if HLOG.exists() else 0
-        out = subprocess.run(["python3", str(BASE / "core/bilbo_agent.py")],
+        out = subprocess.run(["python3", str(BASE / "core/home/bilbo_agent.py")],
                              input=text, capture_output=True, text=True, timeout=300, env=agent_env())
         hlog(f"chat home command: {text[:60]!r} -> {out.stdout.strip()!r}", cat="OUTPUT")
         react(msg_id, "✅" if out.stdout.strip() == "done" else "❌")

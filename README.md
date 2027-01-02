@@ -20,7 +20,7 @@ core/listener.py      polls Discord + reads keyboard, one router
                       (privacy keyboard: ./restart.sh -p;
                        plain ./restart.sh is Discord only)
    │
-   ├── home commands ──► core/bilbo_agent.py
+   ├── home commands ──► core/home/bilbo_agent.py
    │                        small model guesses the gist (device + action)
    │                        normalize() enforces the exact contract in code
    │                        Home Assistant MCP executes
@@ -80,7 +80,7 @@ current time) is discovered at runtime.
   entity list. Nothing sensitive in code.
 - `journal.md`, `memory.md`, `soul.md`, chat history, logs, and backups
   are gitignored and never leave the machine.
-- Unit tests (`core/test_*.py`) cover the intent and music contracts
+- Unit tests (`core/tests/test_*.py`) cover the intent and music contracts
   and run before every push and every restart.
 
 ## Setup
@@ -93,23 +93,23 @@ current time) is discovered at runtime.
 2. Write your own `soul.md` / `memory.md` (they're yours, not shipped).
 3. Run `core/listener.py`, use `./restart.sh` to pull + test + restart, or use `rivendell-boot.sh` to bring the whole
    valley up at boot (Docker, Ollama, listener in tmux).
-4. Run the tests: `python3 core/test_normalize.py && python3 core/test_music.py`
+4. Run the tests: `python3 core/tests/test_normalize.py && python3 core/tests/test_music.py`
 
 ## Files
 
 | File | Role |
 |---|---|
 | `core/listener.py` | Discord polling, routing, chat, task runner |
-| `core/bilbo_agent.py` | Home-command intents, `normalize()`, HA MCP calls |
-| `core/music.py` | Adhoc music: playlist search/pick, mpv play/stop |
-| `core/fellowship.py` | Zero-token ATS job scanner (Greenhouse/Lever/Ashby) + Bilbo prose-filter task builder; policy in `config/profile.json` (gitignored, copy from `config/profile.example.json`), companies in `config/portals.json`, state in `state/fellowship/` |
-| `core/hlog.py` | Colored categorized harness log: INPUT/THINK/MCP-CALL/MCP-DISCOVER/HA-RESULT/DELAY/OUTPUT/MUSIC/TASK/SYSTEM/ERROR (`BILBO_LOG_COLOR=0` or `NO_COLOR` disables color) |
-| `core/bilbo_mcp.py` | Tools Bilbo calls (health, backup, music) |
-| `core/test_normalize.py` | Unit tests for the intent contract |
-| `core/test_music.py` | Unit tests for music triggers/pick/stop |
+| `core/home/bilbo_agent.py` | Home-command intents, `normalize()`, HA MCP calls |
+| `core/music/music.py` | Adhoc music: playlist search/pick, mpv play/stop |
+| `core/fellowship/fellowship.py` | Zero-token ATS job scanner (Greenhouse/Lever/Ashby) + Bilbo prose-filter task builder; policy in `config/profile.json` (gitignored, copy from `config/profile.example.json`), companies in `config/portals.json`, state in `state/fellowship/` |
+| `core/shared/hlog.py` | Colored categorized harness log: INPUT/THINK/MCP-CALL/MCP-DISCOVER/HA-RESULT/DELAY/OUTPUT/MUSIC/TASK/SYSTEM/ERROR (`BILBO_LOG_COLOR=0` or `NO_COLOR` disables color) |
+| `core/home/bilbo_mcp.py` | Tools Bilbo calls (health, backup, music) |
+| `core/tests/test_normalize.py` | Unit tests for the intent contract |
+| `core/tests/test_music.py` | Unit tests for music triggers/pick/stop |
 | `AGENTS.md` | Structure and behavior rules for anyone changing Bilbo |
-| `core/watchdog.py` | Health checks, backup verification, breach alerts |
-| `core/discover_entities.py` | Helper to find HA entity IDs |
+| `core/system/watchdog.py` | Health checks, backup verification, breach alerts |
+| `core/home/discover_entities.py` | Helper to find HA entity IDs |
 | `rivendell-boot.sh` | Idempotent boot script |
 | `.env.example` | Every config key, no values |
 
