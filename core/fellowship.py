@@ -20,7 +20,7 @@ STATE = BASE / "state" / "fellowship"
 
 # career-ops structure: policy lives in config, never hardcoded here.
 # config/profile.json is Suhas's live criteria (gitignored; copy from
-# config/profile.example.json). portals.json lists companies to scan.
+# config/profile.example.json). config/portals.json lists companies.
 def _load_json(path, fallback):
     try:
         return json.loads(path.read_text())
@@ -29,7 +29,7 @@ def _load_json(path, fallback):
 
 PROFILE = _load_json(BASE / "config" / "profile.json",
                      _load_json(BASE / "config" / "profile.example.json", {}))
-_portals = _load_json(BASE / "portals.json", {"companies": []}).get("companies", [])
+_portals = _load_json(BASE / "config" / "portals.json", {"companies": []}).get("companies", [])
 COMPANIES = {}
 for _c in _portals:
     if _c.get("enabled", True):

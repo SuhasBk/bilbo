@@ -14,7 +14,7 @@ README.md          what Bilbo is and how to run him
 restart.sh         review diff, pull, test, restart listener (Rivendell)
 rivendell-boot.sh  boot-time bring-up
 config/            profile.example.json (template); profile.json live criteria, gitignored
-portals.json       Fellowship companies to scan (name/ats/slug/enabled)
+config/portals.json  Fellowship companies to scan (name/ats/slug/enabled)
 templates/         portals.example.json
 core/              all code, and only code
   listener.py      single entrypoint: Discord polling and routing
