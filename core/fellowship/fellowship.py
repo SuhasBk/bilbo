@@ -277,8 +277,16 @@ def daily(model="llama3.1:8b"):
     for i, job in enumerate(jobs[-n:], 1):
         jobs_with_jd[i] = job.get("jd") or fetch_jd(job)
     lines = [f"# Fellowship {date_str}", "", f"{n} new postings, {len(errors)} board errors.", ""]
+    try:
+        sys.path.insert(0, str(Path(__file__).parent))
+        import sponsors
+        index = sponsors.load_index()
+    except Exception:
+        index = {}
     for i, job in enumerate(jobs[-n:], 1):
-        lines.append(f"{i}. {job['company']} | {job['title']} | {job['location']} | {job['url']}")
+        t, filings, yr = sponsors.tier(job['company'], index) if index else ("unknown", 0, None)
+        sponsor = f"sponsor: proven ({filings} filings, latest {yr})" if t == "proven" else "sponsor: unknown"
+        lines.append(f"{i}. {job['company']} | {job['title']} | {job['location']} | {sponsor} | {job['url']}")
     lines += ["", "## Bilbo verdicts", ""]
     all_verdicts = []
     for f in files:
