@@ -75,7 +75,9 @@ def scan_greenhouse(slug):
     data = get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs")
     out = []
     for j in data.get("jobs", []):
-        posted = parse_date(j.get("first_published") or j.get("updated_at"))
+        # Freshness = first_published ONLY. updated_at is bumped by bulk
+        # edits (Klaviyo 2027-01-02) and must never make a stale role fresh.
+        posted = parse_date(j.get("first_published"))
         loc = (j.get("location") or {}).get("name", "")
         if keep(j["title"], loc, posted, ""):
             out.append(dict(company=slug, title=j["title"], location=loc,
