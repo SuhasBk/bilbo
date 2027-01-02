@@ -90,7 +90,6 @@ current time) is discovered at runtime.
    - `bot_token`, `channel_id`, `task_webhook`, `result_webhook` — Discord
    - `HA_MCP_URL` — Home Assistant MCP endpoint
    - `BILBO_HOME`, `BILBO_DISK`, `OLLAMA_URL` — paths and local services
-   - `ENTITIES` — `Name=entity_id;Name=entity_id;…`
 2. Write your own `soul.md` / `memory.md` (they're yours, not shipped).
 3. Run `core/listener.py`, use `./restart.sh` to pull + test + restart, or use `rivendell-boot.sh` to bring the whole
    valley up at boot (Docker, Ollama, listener in tmux).

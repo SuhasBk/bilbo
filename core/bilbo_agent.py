@@ -14,14 +14,9 @@ MODEL = env.get("BILBO_MODEL", "qwen3.5:9b")
 HA_MCP_URL = env.get("HA_MCP_URL", "")
 
 def entities():
+    # state/entities.txt is the golden source (Suhas, Jan 2, 2027).
+    # No .env ENTITIES override: one source, no ambiguity.
     out = []
-    raw = env.get("ENTITIES", "")
-    if raw:
-        for pair in raw.split(";"):
-            if "=" in pair:
-                name, eid = pair.split("=", 1)
-                out.append((name.strip(), eid.strip()))
-        return out
     entities_file = BASE / "state/entities.txt"
     if not entities_file.exists():
         return []
