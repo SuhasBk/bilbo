@@ -7,10 +7,11 @@ writes the bare filter prompt Bilbo judges (exact-quote rejects, never
 approves). Architecture borrowed from santifer/career-ops (read-only study;
 no career-ops code adopted). Forged Jan 2, 2027 at Suhas's word.
 
-Run: python3 core/fellowship.py scan | task [shortlist.jsonl]
+Run: python3 core/fellowship.py scan | task [shortlist.jsonl] | daily
+Cron (Rivendell, weekdays 9 AM): 0 9 * * 1-5 cd <bilbo> && python3 core/fellowship.py daily >> logs/fellowship.log 2>&1
 Runtime state lands in state/fellowship/ (gitignored).
 """
-import json, re, sys, urllib.request
+import json, os, re, subprocess, sys, urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -193,6 +194,91 @@ def build_bilbo_task(shortlist_path, state_dir=STATE):
         files.append(out)
     return files, len(jobs)
 
+def load_env():
+    env = {}
+    p = BASE / ".env"
+    if p.exists():
+        for line in p.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.strip()
+    return env
+
+def audit_rejects(verdict_text, jobs_with_jd):
+    """Deterministic quote audit: every REJECT quote must exist verbatim
+    (whitespace-normalized) in that posting's JD. Returns list of
+    (posting_number, ok, quote). Bad quote = reject overturned upstream."""
+    out = []
+    for line in verdict_text.splitlines():
+        m = re.search(r"(\d+)\s+REJECT\s+\"(.*)\"", line)
+        if not m:
+            continue
+        n, quote = int(m.group(1)), m.group(2)
+        jd = jobs_with_jd.get(n, "")
+        norm = lambda t: re.sub(r"\s+", " ", t).strip().lower()
+        out.append((n, norm(quote) in norm(jd), quote))
+    return out
+
+def post_verdicts(date_str, verdicts_path, note):
+    """Post verdicts to the Palantir via result_webhook from .env.
+    Empty day still posts: no silence (Suhas, Jan 2, 2027)."""
+    cfg = load_env()
+    url = cfg.get("result_webhook") or os.environ.get("result_webhook")
+    if not url:
+        raise RuntimeError("result_webhook missing from .env")
+    boundary = "bilbofellowshipboundary"
+    payload = json.dumps({"content": f"BILBO_FELLOWSHIP {date_str} {note}"})
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
+            f"Content-Type: application/json\r\n\r\n{payload}\r\n").encode()
+    body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"files[0]\"; "
+             f"filename=\"{verdicts_path.name}\"\r\nContent-Type: text/markdown\r\n\r\n").encode()
+    body += verdicts_path.read_bytes() + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    req = urllib.request.Request(url, data=body, method="POST",
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
+                 "User-Agent": "bilbo-fellowship/1.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.status
+
+def daily(model="llama3.1:8b"):
+    """Cron entry: scan -> batches -> Bilbo judges -> verdicts posted.
+    Weekdays 9 AM on Rivendell. Empty day reports 'no jobs'. No silence."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    date_str = f"{datetime.now(timezone.utc):%Y-%m-%d}"
+    fresh, errors, shortlist_path = scan()
+    verdicts_path = STATE / f"verdicts-{date_str}.md"
+    if not fresh:
+        verdicts_path.write_text(f"# Fellowship {date_str}\n\nNo new jobs. Scanner checked {sum(len(v) for v in COMPANIES.values())} boards, {len(errors)} errors.\n")
+        post_verdicts(date_str, verdicts_path, "no jobs")
+        return verdicts_path
+    files, n = build_bilbo_task(shortlist_path)
+    jobs = [json.loads(l) for l in Path(shortlist_path).read_text().splitlines() if l.strip()]
+    # Only today's fresh postings are in the last n lines; audit needs JD text.
+    jobs_with_jd = {}
+    for i, job in enumerate(jobs[-n:], 1):
+        jobs_with_jd[i] = job.get("jd") or fetch_jd(job)
+    lines = [f"# Fellowship {date_str}", "", f"{n} new postings, {len(errors)} board errors.", ""]
+    for i, job in enumerate(jobs[-n:], 1):
+        lines.append(f"{i}. {job['company']} | {job['title']} | {job['location']} | {job['url']}")
+    lines += ["", "## Bilbo verdicts", ""]
+    all_verdicts = []
+    for f in files:
+        out = subprocess.run(["ollama", "run", "--keepalive", "8760h", model],
+                             input=f.read_text(), capture_output=True, text=True, timeout=1800)
+        text = out.stdout if out.returncode == 0 else f"ERROR rc={out.returncode}\n{out.stderr}"
+        all_verdicts.append(text.strip())
+    verdict_text = "\n".join(all_verdicts)
+    lines.append(verdict_text)
+    audit = audit_rejects(verdict_text, jobs_with_jd)
+    if audit:
+        lines += ["", "## Quote audit (deterministic)", ""]
+        for num, ok, quote in audit:
+            lines.append(f"- posting {num}: {'quote verified' if ok else 'QUOTE NOT FOUND - reject overturned'}: \"{quote}\"")
+    verdicts_path.write_text("\n".join(lines) + "\n")
+    post_verdicts(date_str, verdicts_path, f"{n} postings judged")
+    return verdicts_path
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "scan"
     if cmd == "scan":
@@ -208,5 +294,7 @@ if __name__ == "__main__":
         print(f"{n} postings -> {len(files)} task files")
         for f in files:
             print(f"  {f} ({f.stat().st_size} bytes)")
+    elif cmd == "daily":
+        print(daily())
     else:
         sys.exit(f"unknown command: {cmd}")

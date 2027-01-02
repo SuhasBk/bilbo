@@ -4,7 +4,7 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from fellowship import keep, salary_floor_ok, parse_date, PROMPT
+from fellowship import keep, salary_floor_ok, parse_date, PROMPT, audit_rejects
 import re as _re
 
 NOW = datetime(2027, 1, 2, tzinfo=timezone.utc)
@@ -47,6 +47,10 @@ cases += [
     (_jid("https://databricks.com/company/careers/open-positions/job?gh_jid=8829053002"), "8829053002"),
     (_jid("https://boards.greenhouse.io/klaviyo/jobs/1234567"), "1234567"),
 ]
+# deterministic quote audit
+_jd = {1: "We are unable to sponsor visas at this time. Great team.", 2: "No sponsorship mention here."}
+_a = audit_rejects('1 REJECT "We are unable to sponsor visas at this time."\n2 REJECT "invented quote"', _jd)
+cases += [(_a[0][1], True), (_a[1][1], False), (len(_a), 2)]
 failed = [i for i, (got, want) in enumerate(cases) if got != want]
 if failed:
     print(f"FAIL cases {failed}")
